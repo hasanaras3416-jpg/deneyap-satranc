@@ -289,8 +289,9 @@ export function search(s, { depth = 3, timeMs = 1500, randomness = 0 } = {}) {
       best = curBest; bestScore = curScore;
       // bir sonraki derinlikte en iyi hamleyi önce dene
       root = [curBest, ...root.filter((m) => m !== curBest)];
-      if (randomness && !stopped) {
-        const near = scored.filter(([, sc]) => sc >= curScore - randomness);
+      if (randomness && !stopped && Math.abs(curScore) < MATE - 100) {
+        // pencere dışında kalan (fail-low) hamleler tam olarak alpha-randomness döner; onları ele
+        const near = scored.filter(([, sc]) => sc > curScore - randomness);
         const pick = near[Math.floor(Math.random() * near.length)];
         if (pick) { best = pick[0]; bestScore = pick[1]; }
       }
