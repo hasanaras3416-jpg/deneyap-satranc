@@ -90,19 +90,23 @@ async function select(pieces, i) {
   controls.autoRotate = true;
 }
 
-function loadModel(url) {
-  const ext = url.split('?')[0].split('.').pop().toLowerCase();
-  if (ext === 'stl') return new STLLoader().loadAsync(url).then((g) => {
+async function loadModel(url) {
+  const path = url.split('?')[0].toLowerCase();
+  let buf = await (await fetch(url)).arrayBuffer();
+  // .b64.txt: base64 metin olarak saklanan model (önizleme sayfaları .glb sunamadığı için)
+  if (path.endsWith('.b64.txt')) buf = Uint8Array.from(atob(new TextDecoder().decode(buf).trim()), (c) => c.charCodeAt(0)).buffer;
+  const ext = path.replace(/\.b64\.txt$/, '').split('.').pop();
+  if (ext === 'stl') {
+    const g = new STLLoader().parse(buf);
     g.computeVertexNormals();
     const m = new THREE.Mesh(g, material); m.castShadow = true;
     m.rotation.x = -Math.PI / 2; // CAD'de Z yukarı, three.js'te Y yukarı
     const grp = new THREE.Group(); grp.add(m); return grp;
-  });
-  return new GLTFLoader().loadAsync(url).then((g) => {
-    // ekiplerin modellerinde malzeme yok; hepsine aynı premium yüzeyi ver
-    g.scene.traverse((o) => { if (o.isMesh) { o.material = material; o.castShadow = true; } });
-    return g.scene;
-  });
+  }
+  const g = await new Promise((res, rej) => new GLTFLoader().parse(buf, '', res, rej));
+  // ekiplerin modellerinde malzeme yok; hepsine aynı premium yüzeyi ver
+  g.scene.traverse((o) => { if (o.isMesh) { o.material = material; o.castShadow = true; } });
+  return g.scene;
 }
 
 // Modeli 1 birim yüksekliğe ölçekler, zemine oturtur, ortalar.
