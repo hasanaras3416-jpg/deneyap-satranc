@@ -19,7 +19,8 @@ Deneyap ekiplerinin tasarladığı özel satranç taşları için küçük bir w
 | Şah | `models/sah.glb` | bekleniyor |
 | Vezir | `models/vezir.glb` | bekleniyor |
 | Piyon | `models/piyon.glb` | bekleniyor |
-| Kale, Fil, At | bekleniyor | bekleniyor |
+| Kale | `models/kale.glb` | bekleniyor |
+| Fil, At | bekleniyor | bekleniyor |
 
 ## Yapı
 

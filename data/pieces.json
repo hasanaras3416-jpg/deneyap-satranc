@@ -19,7 +19,7 @@
     },
     {
       "id": "kale", "role": "r", "name": "Kale", "team": "Ekip adı",
-      "model": "", "icon": "",
+      "model": "models/kale.glb", "icon": "",
       "story": "Bu taşın hikâyesi ekip tarafından yazılacak.",
       "why": "Neden bu şekil seçildi?",
       "moves": "Düz çizgide istediği kadar kare gider."
