@@ -99,7 +99,8 @@ function loadModel(url) {
     const grp = new THREE.Group(); grp.add(m); return grp;
   });
   return new GLTFLoader().loadAsync(url).then((g) => {
-    g.scene.traverse((o) => { if (o.isMesh) { o.castShadow = true; } });
+    // ekiplerin modellerinde malzeme yok; hepsine aynı premium yüzeyi ver
+    g.scene.traverse((o) => { if (o.isMesh) { o.material = material; o.castShadow = true; } });
     return g.scene;
   });
 }
