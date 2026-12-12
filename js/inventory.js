@@ -4,12 +4,33 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { STLLoader } from 'three/addons/loaders/STLLoader.js';
+import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const GLYPH = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' };
 const ROLE_NAME = { k: 'Şah', q: 'Vezir', r: 'Kale', b: 'Fil', n: 'At', p: 'Piyon' };
 const esc = (t = '') => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 let renderer, scene, camera, controls, current, material;
+let side = 'w', currentTexture = null, skinMats = null, loadToken = 0;
+
+/* ---- malzemeler: cilalı fildişi ve parlak abanoz ---- */
+const MATS = {
+  w: new THREE.MeshPhysicalMaterial({
+    color: 0xf4eee2, roughness: 0.3, metalness: 0,
+    clearcoat: 1, clearcoatRoughness: 0.06,
+    sheen: 0.25, sheenColor: new THREE.Color(0xfff6e8), sheenRoughness: 0.6,
+    specularIntensity: 0.5,
+  }),
+  b: new THREE.MeshPhysicalMaterial({
+    color: 0x0e0d0d, roughness: 0.28, metalness: 0,
+    clearcoat: 1, clearcoatRoughness: 0.04,
+    sheen: 0.2, sheenColor: new THREE.Color(0x5a4d40), sheenRoughness: 0.4,
+    specularIntensity: 0.9,
+  }),
+};
+// Doku (ekip görseli) üstüne binerken renk çarpanı: beyazda görsel aynen, siyahta koyulaşmış hâli.
+const SKIN_TINT = { w: 0xffffff, b: 0x4a4642 };
+material = MATS.w; // yer tutucu geometriler bu referansla kurulur, sonra applyLook() günceller
 
 export function initInventory(data) {
   const pieces = data.pieces || [];
@@ -21,6 +42,7 @@ export function initInventory(data) {
     </button>`).join('');
   list.onclick = (e) => { const b = e.target.closest('.inv-item'); if (b) select(pieces, +b.dataset.i); };
   setupViewer();
+  setupSideToggle();
   if (pieces.length) select(pieces, 0);
 }
 
@@ -28,7 +50,9 @@ function setupViewer() {
   const host = document.getElementById('viewer');
   renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  // ACES beyazı griye/sarıya çeker; Neutral tonlama fildişini beyaz tutar.
+  renderer.toneMapping = THREE.NeutralToneMapping;
+  renderer.toneMappingExposure = 1.0;
   renderer.shadowMap.enabled = true;
   host.appendChild(renderer.domElement);
 
@@ -39,7 +63,10 @@ function setupViewer() {
 
   const key = new THREE.DirectionalLight(0xffffff, 1.4);
   key.position.set(2, 4, 3); key.castShadow = true; key.shadow.mapSize.set(1024, 1024);
-  scene.add(key, new THREE.AmbientLight(0xffffff, 0.15));
+  // arkadan sıcak kenar ışığı: siyah taşın silüeti koyu zeminden ayrılsın
+  const rim = new THREE.DirectionalLight(0xfff1dc, 1.1);
+  rim.position.set(-2.5, 2.5, -3);
+  scene.add(key, rim, new THREE.AmbientLight(0xffffff, 0.15));
 
   // yumuşak gölge zemini
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(6, 6), new THREE.ShadowMaterial({ opacity: 0.35 }));
@@ -51,8 +78,6 @@ function setupViewer() {
   controls.enableDamping = true; controls.autoRotate = true; controls.autoRotateSpeed = 1.2;
   controls.minDistance = 1.2; controls.maxDistance = 6; controls.maxPolarAngle = Math.PI * 0.49;
   renderer.domElement.addEventListener('pointerdown', () => (controls.autoRotate = false));
-
-  material = new THREE.MeshPhysicalMaterial({ color: 0xece6da, roughness: 0.32, metalness: 0, clearcoat: 0.6, clearcoatRoughness: 0.25 });
 
   const resize = () => {
     const w = host.clientWidth, h = host.clientHeight;
@@ -76,18 +101,107 @@ async function select(pieces, i) {
     <h2>Neden bu tasarım</h2><p>${esc(p.why)}</p>
     <h2>Hareketi</h2><p>${esc(p.moves)}</p>`;
   const badge = document.getElementById('viewerBadge');
-  let obj;
+  const token = ++loadToken;
+  let obj, label;
   try {
     obj = p.model ? await loadModel(p.model) : placeholder(p.role);
-    badge.textContent = p.model ? 'Ekip modeli' : 'Yer tutucu model';
+    label = p.model ? 'Ekip modeli' : 'Yer tutucu model';
   } catch (e) {
     console.warn('Model yüklenemedi:', p.model, e);
-    obj = placeholder(p.role); badge.textContent = 'Model yüklenemedi · yer tutucu';
+    obj = placeholder(p.role); label = 'Model yüklenemedi · yer tutucu';
   }
+  let tex = null;
+  if (p.texture) {
+    try { tex = await loadTexture(p.texture); } catch (e) { console.warn('Doku yüklenemedi:', p.texture, e); }
+  }
+  if (token !== loadToken) { if (tex) tex.dispose(); return; } // bu arada başka taş seçildi
+  badge.textContent = label + (tex ? ' · ekip dokusu' : '');
   fit(obj);
+  if (tex) cylindricalUV(obj);
+  if (currentTexture) currentTexture.dispose();
+  currentTexture = tex;
   if (current) scene.remove(current);
   current = obj; scene.add(obj);
+  applyLook();
   controls.autoRotate = true;
+}
+
+/* ---- Beyaz / Siyah seçimi ---- */
+function setupSideToggle() {
+  const group = document.getElementById('viewerSide');
+  if (!group) return;
+  group.onclick = (e) => {
+    const b = e.target.closest('button[data-side]');
+    if (!b || b.dataset.side === side) return;
+    side = b.dataset.side;
+    group.querySelectorAll('button[data-side]').forEach((x) => x.setAttribute('aria-pressed', x.dataset.side === side));
+    applyLook();
+  };
+}
+
+// Seçili renge göre malzemeyi (ve varsa ekip dokusunu) sahnedeki taşa uygular.
+function applyLook() {
+  document.getElementById('viewer').dataset.side = side;
+  if (!current) return;
+  let m = MATS[side];
+  if (currentTexture) {
+    if (!skinMats || skinMats.tex !== currentTexture) {
+      if (skinMats) { skinMats.w.dispose(); skinMats.b.dispose(); }
+      const make = (k) => { const c = MATS[k].clone(); c.map = currentTexture; c.color.set(SKIN_TINT[k]); return c; };
+      skinMats = { tex: currentTexture, w: make('w'), b: make('b') };
+    }
+    m = skinMats[side];
+  }
+  current.traverse((o) => { if (o.isMesh) o.material = m; });
+}
+
+async function loadTexture(url) {
+  const t = await new THREE.TextureLoader().loadAsync(url);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = THREE.RepeatWrapping; // silindir etrafında dikişsiz sarılsın
+  t.wrapT = THREE.ClampToEdgeWrapping;
+  t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  return t;
+}
+
+/*
+ * STEP'ten gelen GLB'lerde UV yok. Görseli taşın etrafına deri gibi sarmak için
+ * dikey (Y) eksen çevresinde silindirik izdüşümle UV üretir: u = açı, v = yükseklik.
+ * fit() sonrası çağrılır (taş ortalı, tabanı y=0'da).
+ */
+function cylindricalUV(obj) {
+  obj.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(obj);
+  const y0 = box.min.y, h = Math.max(box.max.y - box.min.y, 1e-6);
+  const v = new THREE.Vector3(), TAU = Math.PI * 2;
+  obj.traverse((o) => {
+    if (!o.isMesh) return;
+    let g = o.geometry;
+    g = g.index ? g.toNonIndexed() : g.clone(); // dikiş düzeltmesi üçgen başına yapılır; paylaşılan geometriyi bozma
+    const pos = g.attributes.position, n = pos.count, uv = new Float32Array(n * 2);
+    const px = new Float32Array(n), pz = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld);
+      px[i] = v.x; pz[i] = v.z;
+      uv[i * 2] = Math.atan2(v.z, v.x) / TAU + 0.5;
+      uv[i * 2 + 1] = (v.y - y0) / h;
+    }
+    for (let t = 0; t + 2 < n; t += 3) {
+      // eksene çok yakın köşede açı belirsiz: üçgenin merkezinin açısını kullan
+      const cx = (px[t] + px[t + 1] + px[t + 2]) / 3, cz = (pz[t] + pz[t + 1] + pz[t + 2]) / 3;
+      for (let k = t; k < t + 3; k++) if (px[k] * px[k] + pz[k] * pz[k] < 1e-8) uv[k * 2] = Math.atan2(cz, cx) / TAU + 0.5;
+      // dikişi (u 1→0) kesen üçgenleri sarmala, yoksa tüm görsel o üçgene sıkışır
+      const a = uv[t * 2], b = uv[t * 2 + 2], c = uv[t * 2 + 4];
+      if (Math.max(a, b, c) - Math.min(a, b, c) > 0.5) for (let k = t; k < t + 3; k++) if (uv[k * 2] < 0.5) uv[k * 2] += 1;
+    }
+    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    o.geometry = g;
+  });
+}
+
+// STEP dönüşümünden gelen ağlarda normal yok; keskin CAD kenarlarını koruyarak yumuşak normaller üret.
+function withNormals(g) {
+  return g.attributes.normal ? g : toCreasedNormals(g, Math.PI / 6);
 }
 
 async function loadModel(url) {
@@ -97,15 +211,14 @@ async function loadModel(url) {
   if (path.endsWith('.b64.txt')) buf = Uint8Array.from(atob(new TextDecoder().decode(buf).trim()), (c) => c.charCodeAt(0)).buffer;
   const ext = path.replace(/\.b64\.txt$/, '').split('.').pop();
   if (ext === 'stl') {
-    const g = new STLLoader().parse(buf);
-    g.computeVertexNormals();
+    const g = toCreasedNormals(new STLLoader().parse(buf), Math.PI / 6);
     const m = new THREE.Mesh(g, material); m.castShadow = true;
     m.rotation.x = -Math.PI / 2; // CAD'de Z yukarı, three.js'te Y yukarı
     const grp = new THREE.Group(); grp.add(m); return grp;
   }
   const g = await new Promise((res, rej) => new GLTFLoader().parse(buf, '', res, rej));
-  // ekiplerin modellerinde malzeme yok; hepsine aynı premium yüzeyi ver
-  g.scene.traverse((o) => { if (o.isMesh) { o.material = material; o.castShadow = true; } });
+  // ekiplerin modellerinde malzeme yok; seçili premium yüzey applyLook() ile verilir
+  g.scene.traverse((o) => { if (o.isMesh) { o.geometry = withNormals(o.geometry); o.material = material; o.castShadow = true; } });
   return g.scene;
 }
 

@@ -47,6 +47,11 @@ Sonra tarayıcıda `http://localhost:8000` aç. (Dosyayı çift tıklayarak açm
 1. STEP'i GLB'ye çevir: `pip install cadquery trimesh` ve `python tools/step2glb.py at.step models/at.glb`
 2. `data/pieces.json` içinde taşın kaydını doldur: `name`, `team`, `story`, `why`, `moves`, `model`.
 3. İstersen `icon` alanına tahtada görünecek üstten görünüm PNG/SVG yolunu yaz. Boşsa klasik glif kullanılır.
+4. İstersen `texture` alanına ekibin gönderdiği taş görselinin yolunu yaz (örn. `"texture": "assets/at-doku.webp"`). Görsel 3B modelin etrafına deri gibi sarılır. Boşsa taş cilalı fildişi / abanoz yüzeyle görünür.
+   - Biçim: `.png`, `.jpg` veya `.webp`. Dosyayı `assets/` klasörüne koy.
+   - Sarma şekli: görsel taşın dikey ekseni etrafında silindir gibi sarılır. Görselin **soldan sağa** genişliği taşın çevresine (360°), **yukarıdan aşağı** yüksekliği taşın tepesinden tabanına karşılık gelir. Sol ve sağ kenar arkada birleşir, bu yüzden kenarlar birbirine uyumlu olursa dikiş görünmez.
+   - Oran taşa göre değişir (görsel = taşın çevresi × boyu): uzun taşlarda (Şah, Vezir) yaklaşık kare (1:1), kısa taşlarda (Piyon, Kale) yaklaşık 2:1 yatay. Genişlik 2048 px'i geçmesin.
+   - Envanterdeki **Beyaz / Siyah** seçicisi dokuyu da etkiler: beyazda görsel olduğu gibi, siyahta koyulaşmış görünür.
 
 ## Özel hareket kuralları
 

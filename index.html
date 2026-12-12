@@ -80,7 +80,11 @@
       <div class="inv">
         <div class="inv-list" id="invList" role="tablist" aria-label="Taşlar"></div>
         <div class="inv-main">
-          <div class="viewer" id="viewer">
+          <div class="viewer" id="viewer" data-side="w">
+            <div class="viewer-side" id="viewerSide" role="group" aria-label="Taş rengi">
+              <button type="button" data-side="w" aria-pressed="true"><span class="swatch w"></span>Beyaz</button>
+              <button type="button" data-side="b" aria-pressed="false"><span class="swatch b"></span>Siyah</button>
+            </div>
             <div class="viewer-hint">Sürükle: döndür · Kaydır: yakınlaş</div>
             <div class="viewer-badge" id="viewerBadge"></div>
           </div>

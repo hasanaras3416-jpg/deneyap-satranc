@@ -2,10 +2,12 @@
   --bg:#0c0c0e; --surface:#141417; --surface-2:#1b1b1f; --line:#2a2a30;
   --text:#f2f1ee; --muted:#9a9890; --faint:#5f5d58;
   --accent:#c9a46a; /* şampanya */
-  --light:#e7e2d8; --dark:#77736c;
+  --light:#e9e2d3; --dark:#8a785f; /* fildişi kâğıt + sıcak ceviz-bej: gri yok */
   --sel:rgba(201,164,106,.55); --last:rgba(201,164,106,.28); --check:rgba(214,64,52,.65);
   --radius:14px;
   --font:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --glyph-font:'Segoe UI Symbol','Apple Symbols','Noto Sans Symbols 2','DejaVu Sans',serif;
+  --ivory:#fffcf5; --ebony:#0b0a0a;
 }
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font-family:var(--font);-webkit-font-smoothing:antialiased}
@@ -45,23 +47,32 @@ main{padding-top:64px;min-height:100%}
 
 /* oyun */
 .game{display:flex;gap:40px;justify-content:center;align-items:flex-start;padding:28px 20px 40px}
-.board-wrap{width:min(78vh,92vw,720px)}
-.board{position:relative;display:grid;grid-template-columns:repeat(8,1fr);aspect-ratio:1;border-radius:6px;overflow:hidden;
+/* Tahta boyu tek değişkenden gelir; kare boyu = tahta / 8. İçerik hücre boyunu asla değiştiremez. */
+.board-wrap{--board:min(78vh,92vw,720px);--sq:calc(var(--board) / 8);width:var(--board)}
+@supports (width:round(down,100px,8px)){
+  /* 8'in katına yuvarla: her kare tam piksel, aralarında 1px fark bile olmaz */
+  .board-wrap{--board:round(down,min(78vh,92vw,720px),8px)}
+}
+.board{position:relative;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(8,minmax(0,1fr));
+  width:var(--board);height:var(--board);aspect-ratio:1;border-radius:6px;overflow:hidden;
   box-shadow:0 30px 80px rgba(0,0,0,.55),0 0 0 1px var(--line);user-select:none;touch-action:manipulation}
-.sq{position:relative;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.sq{position:relative;display:flex;align-items:center;justify-content:center;cursor:pointer;
+  min-width:0;min-height:0;overflow:hidden;contain:size layout paint}
 .sq.l{background:var(--light)} .sq.d{background:var(--dark)}
 .sq.last::before,.sq.sel::before,.sq.check::before{content:'';position:absolute;inset:0}
 .sq.last::before{background:var(--last)} .sq.sel::before{background:var(--sel)}
 .sq.check::before{background:radial-gradient(circle,var(--check) 0,transparent 70%)}
 .sq .hint{position:absolute;width:26%;height:26%;border-radius:50%;background:rgba(20,20,20,.28);pointer-events:none}
 .sq .hint.cap{width:86%;height:86%;background:transparent;border:4px solid rgba(20,20,20,.28)}
-.coord{position:absolute;font-size:10px;font-weight:600;pointer-events:none;opacity:.75}
-.coord.f{right:4px;bottom:2px} .coord.r{left:4px;top:2px}
+.coord{position:absolute;font-size:max(9px,calc(var(--sq) * .15));line-height:1;font-weight:600;pointer-events:none;opacity:.8}
+.coord.f{right:.3em;bottom:.25em} .coord.r{left:.3em;top:.25em}
 .sq.l .coord{color:var(--dark)} .sq.d .coord{color:var(--light)}
-.pc{position:relative;z-index:1;font-size:min(7.4vh,9.5vw,64px);line-height:1;transition:transform .15s;pointer-events:none}
-.pc.w{color:#fbfaf7;text-shadow:0 0 1px #111,0 0 1px #111,0 0 2px #111,0 3px 6px rgba(0,0,0,.35)}
-.pc.b{color:#16161a;text-shadow:0 0 1px rgba(255,255,255,.15),0 3px 6px rgba(0,0,0,.35)}
-.pc img{width:min(8vh,10vw,72px);height:auto;display:block}
+/* Glif boyu kareye bağlı. Beyaz: fildişi dolgu + ince koyu kontur; siyah: gerçek siyah + çok ince açık kenar. */
+.pc{position:relative;z-index:1;font-family:var(--glyph-font);font-size:calc(var(--sq) * .8);line-height:1;
+  transition:transform .15s;pointer-events:none;paint-order:stroke fill}
+.pc.w{color:var(--ivory);-webkit-text-stroke:.035em #1c1915;filter:drop-shadow(0 .03em .04em rgba(0,0,0,.45))}
+.pc.b{color:var(--ebony);-webkit-text-stroke:.02em rgba(255,248,236,.22);filter:drop-shadow(0 .03em .04em rgba(0,0,0,.4))}
+.pc img{width:calc(var(--sq) * .86);height:auto;display:block}
 .sq.sel .pc{transform:scale(1.08)}
 .player-tag{display:flex;align-items:center;gap:10px;padding:12px 2px;font-size:13px;color:var(--muted)}
 .player-tag .dot{width:8px;height:8px;border-radius:50%;background:var(--faint)}
@@ -89,8 +100,10 @@ select{background:var(--surface-2);border:1px solid var(--line);border-radius:10
 
 .promo{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;z-index:50}
 .promo-card{display:flex;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
-.promo-card button{width:72px;height:72px;border-radius:12px;border:1px solid var(--line);background:var(--light);font-size:48px;cursor:pointer}
-.promo-card button:hover{border-color:var(--accent)}
+.promo-card button{--sq:72px;width:72px;height:72px;padding:0;display:flex;align-items:center;justify-content:center;overflow:hidden;
+  border-radius:12px;border:1px solid var(--line);background:var(--light);cursor:pointer;transition:border-color .2s}
+.promo-card button:nth-child(even){background:var(--dark)}
+.promo-card button:hover,.promo-card button:focus-visible{border-color:var(--accent);outline:none;box-shadow:0 0 0 2px var(--accent)}
 
 /* envanter */
 .inv{display:grid;grid-template-columns:260px 1fr;gap:32px;max-width:1240px;margin:0 auto;padding:28px 20px 60px}
@@ -98,14 +111,27 @@ select{background:var(--surface-2);border:1px solid var(--line);border-radius:10
 .inv-item{display:flex;align-items:center;gap:14px;padding:14px 16px;border:1px solid var(--line);border-radius:12px;background:var(--surface);cursor:pointer;text-align:left;transition:.2s}
 .inv-item:hover{border-color:var(--muted)}
 .inv-item.active{border-color:var(--accent);background:var(--surface-2)}
-.inv-glyph{font-size:28px;width:34px;text-align:center;color:var(--light)}
+.inv-glyph{font-family:var(--glyph-font);font-size:28px;width:34px;text-align:center;color:var(--ivory)}
 .inv-name{font-size:15px}
 .inv-team{font-size:12px;color:var(--muted);margin-top:2px}
 .viewer{position:relative;height:min(62vh,560px);border-radius:var(--radius);overflow:hidden;
   background:radial-gradient(ellipse at 50% 35%,#26262b 0,#121214 70%);border:1px solid var(--line)}
+/* abanoz taş koyu zeminde kaybolmasın: arkada biraz daha sıcak, açık bir hale */
+.viewer[data-side=b]{background:radial-gradient(ellipse at 50% 38%,#3b3833 0,#1a1917 58%,#111113 82%)}
 .viewer canvas{display:block;width:100%;height:100%}
 .viewer-hint{position:absolute;left:18px;bottom:14px;font-size:11px;color:var(--faint);letter-spacing:.08em;z-index:2}
 .viewer-badge{position:absolute;right:16px;top:14px;font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:6px 10px;z-index:2;background:rgba(12,12,14,.5)}
+/* Beyaz / Siyah seçici */
+.viewer-side{position:absolute;left:14px;top:12px;z-index:2;display:inline-flex;gap:2px;padding:3px;border:1px solid var(--line);
+  border-radius:999px;background:rgba(12,12,14,.55);backdrop-filter:blur(8px)}
+.viewer-side button{display:inline-flex;align-items:center;gap:8px;border:0;background:transparent;color:var(--muted);
+  font-size:12px;letter-spacing:.04em;padding:6px 12px 6px 9px;border-radius:999px;cursor:pointer;transition:color .2s,background-color .2s}
+.viewer-side button:hover{color:var(--text)}
+.viewer-side button[aria-pressed=true]{background:rgba(255,255,255,.09);color:var(--text)}
+.viewer-side button:focus-visible{outline:1px solid var(--accent);outline-offset:1px}
+.swatch{width:10px;height:10px;border-radius:50%;flex:none}
+.swatch.w{background:radial-gradient(circle at 35% 30%,#fff 0,#efe7d8 70%)}
+.swatch.b{background:radial-gradient(circle at 35% 30%,#4a4642 0,#0b0a0a 65%);box-shadow:0 0 0 1px rgba(255,255,255,.28)}
 .inv-text{padding:28px 4px 0;max-width:760px}
 .inv-text .kicker{font-size:11px;letter-spacing:.3em;text-transform:uppercase;color:var(--accent)}
 .inv-text h1{font-weight:300;font-size:44px;margin:8px 0 6px;letter-spacing:-.01em}
@@ -121,4 +147,11 @@ select{background:var(--surface-2);border:1px solid var(--line);border-radius:10
   .inv-item{flex:0 0 auto}
   .inv-text h1{font-size:34px}
   .view-name{display:none}
+}
+@media (max-width:600px){
+  .viewer-hint{display:none}
+  .viewer-badge{top:auto;bottom:12px}
+}
+@media (prefers-reduced-motion:reduce){
+  .view,.drawer,.pc,.menu-btn span{animation:none;transition:none}
 }
