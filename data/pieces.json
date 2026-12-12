@@ -1,0 +1,49 @@
+{
+  "_not": "Ekipler kendi taşlarını buraya ekler. 'model' alanına models/ klasöründeki .glb veya .stl dosyasının yolu yazılır; boşsa sitede yer tutucu model görünür. 'board' bölümü tahtada hangi rolde hangi taşın görüneceğini seçer.",
+  "board": { "k": "sah", "q": "vezir", "r": "kale", "b": "fil", "n": "at", "p": "piyon" },
+  "customRules": {},
+  "pieces": [
+    {
+      "id": "sah", "role": "k", "name": "Şah", "team": "Ekip adı",
+      "model": "", "icon": "",
+      "story": "Bu taşın hikâyesi ekip tarafından yazılacak. Taşın neyi temsil ettiğini ve nereden ilham alındığını 2-3 cümleyle anlatın.",
+      "why": "Neden bu şekil seçildi? Form, oran ve detayların neyi anlattığını yazın.",
+      "moves": "Her yöne bir kare gider. Rok yapabilir."
+    },
+    {
+      "id": "vezir", "role": "q", "name": "Vezir", "team": "Ekip adı",
+      "model": "", "icon": "",
+      "story": "Bu taşın hikâyesi ekip tarafından yazılacak.",
+      "why": "Neden bu şekil seçildi?",
+      "moves": "Düz ve çapraz, istediği kadar kare gider."
+    },
+    {
+      "id": "kale", "role": "r", "name": "Kale", "team": "Ekip adı",
+      "model": "", "icon": "",
+      "story": "Bu taşın hikâyesi ekip tarafından yazılacak.",
+      "why": "Neden bu şekil seçildi?",
+      "moves": "Düz çizgide istediği kadar kare gider."
+    },
+    {
+      "id": "fil", "role": "b", "name": "Fil", "team": "Ekip adı",
+      "model": "", "icon": "",
+      "story": "Bu taşın hikâyesi ekip tarafından yazılacak.",
+      "why": "Neden bu şekil seçildi?",
+      "moves": "Çaprazda istediği kadar kare gider."
+    },
+    {
+      "id": "at", "role": "n", "name": "At", "team": "Ekip adı",
+      "model": "", "icon": "",
+      "story": "Bu taşın hikâyesi ekip tarafından yazılacak.",
+      "why": "Neden bu şekil seçildi?",
+      "moves": "L şeklinde gider, taşların üstünden atlar."
+    },
+    {
+      "id": "piyon", "role": "p", "name": "Piyon", "team": "Ekip adı",
+      "model": "", "icon": "",
+      "story": "Bu taşın hikâyesi ekip tarafından yazılacak.",
+      "why": "Neden bu şekil seçildi?",
+      "moves": "İleri bir kare, ilk hamlede iki kare gider. Çapraz alır."
+    }
+  ]
+}

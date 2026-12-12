@@ -1,0 +1,164 @@
+// Taş envanteri: tek bir 3B görüntüleyici + açıklamalar.
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { STLLoader } from 'three/addons/loaders/STLLoader.js';
+
+const GLYPH = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' };
+const ROLE_NAME = { k: 'Şah', q: 'Vezir', r: 'Kale', b: 'Fil', n: 'At', p: 'Piyon' };
+const esc = (t = '') => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+let renderer, scene, camera, controls, current, material;
+
+export function initInventory(data) {
+  const pieces = data.pieces || [];
+  const list = document.getElementById('invList');
+  list.innerHTML = pieces.map((p, i) => `
+    <button class="inv-item" role="tab" data-i="${i}">
+      <span class="inv-glyph">${GLYPH[p.role] || '◆'}&#xFE0E;</span>
+      <span><div class="inv-name">${esc(p.name)}</div><div class="inv-team">${esc(p.team)}</div></span>
+    </button>`).join('');
+  list.onclick = (e) => { const b = e.target.closest('.inv-item'); if (b) select(pieces, +b.dataset.i); };
+  setupViewer();
+  if (pieces.length) select(pieces, 0);
+}
+
+function setupViewer() {
+  const host = document.getElementById('viewer');
+  renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.shadowMap.enabled = true;
+  host.appendChild(renderer.domElement);
+
+  scene = new THREE.Scene();
+  scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+  camera = new THREE.PerspectiveCamera(32, 1, 0.01, 100);
+  camera.position.set(2.2, 1.5, 2.6);
+
+  const key = new THREE.DirectionalLight(0xffffff, 1.4);
+  key.position.set(2, 4, 3); key.castShadow = true; key.shadow.mapSize.set(1024, 1024);
+  scene.add(key, new THREE.AmbientLight(0xffffff, 0.15));
+
+  // yumuşak gölge zemini
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(6, 6), new THREE.ShadowMaterial({ opacity: 0.35 }));
+  ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true;
+  scene.add(ground);
+
+  controls = new OrbitControls(camera, renderer.domElement);
+  controls.target.set(0, 0.5, 0);
+  controls.enableDamping = true; controls.autoRotate = true; controls.autoRotateSpeed = 1.2;
+  controls.minDistance = 1.2; controls.maxDistance = 6; controls.maxPolarAngle = Math.PI * 0.49;
+  renderer.domElement.addEventListener('pointerdown', () => (controls.autoRotate = false));
+
+  material = new THREE.MeshPhysicalMaterial({ color: 0xece6da, roughness: 0.32, metalness: 0, clearcoat: 0.6, clearcoatRoughness: 0.25 });
+
+  const resize = () => {
+    const w = host.clientWidth, h = host.clientHeight;
+    renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+  };
+  new ResizeObserver(resize).observe(host); resize();
+  renderer.setAnimationLoop(() => {
+    if (!host.offsetParent) return; // sekme gizliyken çizme
+    controls.update(); renderer.render(scene, camera);
+  });
+}
+
+async function select(pieces, i) {
+  const p = pieces[i];
+  document.querySelectorAll('.inv-item').forEach((b) => b.classList.toggle('active', +b.dataset.i === i));
+  document.getElementById('invText').innerHTML = `
+    <div class="kicker">${esc(ROLE_NAME[p.role] || 'Özel taş')}</div>
+    <h1>${esc(p.name)}</h1>
+    <div class="team">${esc(p.team)}</div>
+    <h2>Hikâyesi</h2><p>${esc(p.story)}</p>
+    <h2>Neden bu tasarım</h2><p>${esc(p.why)}</p>
+    <h2>Hareketi</h2><p>${esc(p.moves)}</p>`;
+  const badge = document.getElementById('viewerBadge');
+  let obj;
+  try {
+    obj = p.model ? await loadModel(p.model) : placeholder(p.role);
+    badge.textContent = p.model ? 'Ekip modeli' : 'Yer tutucu model';
+  } catch (e) {
+    console.warn('Model yüklenemedi:', p.model, e);
+    obj = placeholder(p.role); badge.textContent = 'Model yüklenemedi · yer tutucu';
+  }
+  fit(obj);
+  if (current) scene.remove(current);
+  current = obj; scene.add(obj);
+  controls.autoRotate = true;
+}
+
+function loadModel(url) {
+  const ext = url.split('?')[0].split('.').pop().toLowerCase();
+  if (ext === 'stl') return new STLLoader().loadAsync(url).then((g) => {
+    g.computeVertexNormals();
+    const m = new THREE.Mesh(g, material); m.castShadow = true;
+    m.rotation.x = -Math.PI / 2; // CAD'de Z yukarı, three.js'te Y yukarı
+    const grp = new THREE.Group(); grp.add(m); return grp;
+  });
+  return new GLTFLoader().loadAsync(url).then((g) => {
+    g.scene.traverse((o) => { if (o.isMesh) { o.castShadow = true; } });
+    return g.scene;
+  });
+}
+
+// Modeli 1 birim yüksekliğe ölçekler, zemine oturtur, ortalar.
+function fit(obj) {
+  obj.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(obj), size = box.getSize(new THREE.Vector3());
+  const s = 1 / Math.max(size.y, size.x * 0.8, size.z * 0.8, 1e-6);
+  obj.scale.multiplyScalar(s);
+  obj.updateMatrixWorld(true);
+  const b2 = new THREE.Box3().setFromObject(obj), c = b2.getCenter(new THREE.Vector3());
+  obj.position.x -= c.x; obj.position.z -= c.z; obj.position.y -= b2.min.y;
+}
+
+/* -------- yer tutucu taşlar (gerçek STEP modelleri gelene kadar) -------- */
+function lathe(points) {
+  const g = new THREE.LatheGeometry(points.map(([x, y]) => new THREE.Vector2(x, y)), 96);
+  const m = new THREE.Mesh(g, material); m.castShadow = true; return m;
+}
+const BASE = [[0, 0], [0.42, 0], [0.43, 0.04], [0.40, 0.08], [0.36, 0.10], [0.37, 0.13], [0.30, 0.16]];
+
+function placeholder(role) {
+  const g = new THREE.Group();
+  const add = (m) => (g.add(m), m);
+  switch (role) {
+    case 'p':
+      add(lathe([...BASE, [0.17, 0.30], [0.13, 0.48], [0.22, 0.52], [0.13, 0.56], [0, 0.56]]));
+      add(sphere(0.17, 0.68)); break;
+    case 'r':
+      add(lathe([...BASE, [0.26, 0.30], [0.24, 0.62], [0.32, 0.66], [0.32, 0.82], [0.24, 0.82], [0.24, 0.76], [0, 0.76]]));
+      for (let k = 0; k < 4; k++) {
+        const t = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.1, 0.09), material);
+        const a = (k / 4) * Math.PI * 2 + Math.PI / 4;
+        t.position.set(Math.cos(a) * 0.27, 0.87, Math.sin(a) * 0.27); t.rotation.y = -a; t.castShadow = true; add(t);
+      } break;
+    case 'b':
+      add(lathe([...BASE, [0.16, 0.36], [0.12, 0.62], [0.22, 0.66], [0.12, 0.70], [0, 0.70]]));
+      { const h = sphere(0.17, 0.86); h.scale.set(1, 1.35, 1); add(h); }
+      add(sphere(0.05, 1.12)); break;
+    case 'n': {
+      add(lathe([...BASE, [0.28, 0.22], [0, 0.22]]));
+      const sh = new THREE.Shape();
+      [[-0.22, 0], [0.22, 0], [0.18, 0.30], [0.10, 0.52], [0.24, 0.62], [0.30, 0.74], [0.26, 0.80], [0.06, 0.86], [-0.04, 0.98], [-0.10, 0.88], [-0.22, 0.70], [-0.26, 0.40]]
+        .forEach(([x, y], k) => (k ? sh.lineTo(x, y) : sh.moveTo(x, y)));
+      const head = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.22, bevelEnabled: true, bevelSize: 0.04, bevelThickness: 0.04, bevelSegments: 4 }), material);
+      head.position.set(0, 0.2, -0.11); head.castShadow = true; add(head); break;
+    }
+    case 'q':
+      add(lathe([...BASE, [0.20, 0.36], [0.14, 0.78], [0.26, 0.84], [0.16, 0.88], [0.22, 1.02], [0.12, 1.06], [0, 1.06]]));
+      for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2; const b = sphere(0.035, 1.05); b.position.x = Math.cos(a) * 0.2; b.position.z = Math.sin(a) * 0.2; add(b); }
+      add(sphere(0.06, 1.12)); break;
+    case 'k':
+      add(lathe([...BASE, [0.21, 0.36], [0.15, 0.82], [0.27, 0.88], [0.17, 0.92], [0.23, 1.06], [0, 1.08]]));
+      { const v = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.24, 0.06), material); v.position.y = 1.2; add(v);
+        const h = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.06, 0.06), material); h.position.y = 1.23; add(h); } break;
+    default:
+      add(lathe([...BASE, [0.2, 0.4], [0.2, 0.7], [0, 0.7]]));
+  }
+  return g;
+}
+function sphere(r, y) { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 48, 32), material); m.position.y = y; m.castShadow = true; return m; }

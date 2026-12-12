@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Deneyap Satranç</title>
+  <meta name="claude:search" content="Deneyap ekiplerinin tasarladığı özel satranç taşlarıyla yapay zekâya karşı oynanan tarayıcı satranç oyunu. Kuş bakışı tahta, sol üstte menü, ikinci sekmede taşların döndürülebilir 3B modelleri ve tasarım hikâyeleri var. Koyu, sade, premium görünümlü bir satranç uygulaması.">
+  <meta name="description" content="Deneyap ekiplerinin tasarladığı özel satranç taşları: yapay zekâya karşı oyun ve 3B taş envanteri.">
+  <meta name="theme-color" content="#0c0c0e">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <header class="topbar">
+    <button class="menu-btn" id="menuBtn" aria-label="Menüyü aç" aria-expanded="false" aria-controls="drawer">
+      <span></span><span></span><span></span>
+    </button>
+    <div class="brand"><span class="brand-mark">◆</span> DENEYAP <span class="thin">SATRANÇ</span></div>
+    <div class="view-name" id="viewName">Oyun</div>
+  </header>
+
+  <nav class="drawer" id="drawer" aria-hidden="true">
+    <div class="drawer-head">Menü</div>
+    <a href="#oyun" data-view="oyun" class="nav-item"><span class="nav-num">01</span> Oyun</a>
+    <a href="#envanter" data-view="envanter" class="nav-item"><span class="nav-num">02</span> Taş Envanteri</a>
+    <div class="drawer-foot">Deneyap Teknoloji Atölyeleri<br>ekip tasarımları</div>
+  </nav>
+  <div class="scrim" id="scrim"></div>
+
+  <main>
+    <!-- 01 OYUN -->
+    <section class="view" id="view-oyun">
+      <div class="game">
+        <div class="board-wrap">
+          <div class="player-tag" id="tagTop"><span class="dot"></span><span class="who">Yapay zekâ</span><span class="thinking" id="thinking">düşünüyor</span></div>
+          <div class="board" id="board" role="grid" aria-label="Satranç tahtası"></div>
+          <div class="player-tag" id="tagBottom"><span class="dot"></span><span class="who">Sen</span></div>
+        </div>
+        <aside class="panel">
+          <div class="status" id="status">Senin hamlen</div>
+          <div class="controls">
+            <label>Seviye
+              <select id="level">
+                <option value="1">Kolay</option>
+                <option value="2" selected>Orta</option>
+                <option value="3">Zor</option>
+              </select>
+            </label>
+            <label>Renk
+              <select id="side">
+                <option value="w" selected>Beyaz</option>
+                <option value="b">Siyah</option>
+              </select>
+            </label>
+          </div>
+          <div class="buttons">
+            <button id="newGame" class="btn primary">Yeni oyun</button>
+            <button id="undo" class="btn">Geri al</button>
+            <button id="flip" class="btn">Çevir</button>
+          </div>
+          <div class="moves-head">Hamleler</div>
+          <ol class="moves" id="moves"></ol>
+        </aside>
+      </div>
+      <div class="promo" id="promo" hidden><div class="promo-card" id="promoCard"></div></div>
+    </section>
+
+    <!-- 02 ENVANTER -->
+    <section class="view" id="view-envanter" hidden>
+      <div class="inv">
+        <div class="inv-list" id="invList" role="tablist" aria-label="Taşlar"></div>
+        <div class="inv-main">
+          <div class="viewer" id="viewer">
+            <div class="viewer-hint">Sürükle: döndür · Kaydır: yakınlaş</div>
+            <div class="viewer-badge" id="viewerBadge"></div>
+          </div>
+          <article class="inv-text" id="invText"></article>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
