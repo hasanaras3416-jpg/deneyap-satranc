@@ -5,6 +5,22 @@ Deneyap ekiplerinin tasarladığı özel satranç taşları için küçük bir w
 - **Oyun:** Kuş bakışı tahta, yapay zekâya karşı oyun (Kolay, Orta, Zor).
 - **Taş Envanteri:** Her taşın döndürülebilir 3B modeli, hikâyesi, tasarım gerekçesi ve hareketi.
 
+## Hedef (son hâl)
+
+- Ana ekrandaki tahta çok gerçekçi olacak ve 3B olarak etrafında döndürülebilecek.
+- Simsiyah bir arka plan üstünde gerçek bir satranç havası verecek.
+- Taşlar da aynı gerçekçilikte olacak (ekiplerin STEP modelleri, gerçekçi malzeme ve ışık).
+- Şu anki kuş bakışı 2B tahta ilk taslak. Oyun kuralları ve yapay zekâ aynen kalacak, sadece görünüm 3B sahneye taşınacak.
+
+## Taş durumu
+
+| Taş | Model | Hikâye |
+| --- | --- | --- |
+| Şah | `models/sah.glb` | bekleniyor |
+| Vezir | `models/vezir.glb` | bekleniyor |
+| Piyon | `models/piyon.glb` | bekleniyor |
+| Kale, Fil, At | bekleniyor | bekleniyor |
+
 ## Yapı
 
 | Dosya | Görev |

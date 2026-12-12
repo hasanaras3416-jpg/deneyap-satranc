@@ -5,14 +5,14 @@
   "pieces": [
     {
       "id": "sah", "role": "k", "name": "Şah", "team": "Ekip adı",
-      "model": "", "icon": "",
+      "model": "models/sah.glb", "icon": "",
       "story": "Bu taşın hikâyesi ekip tarafından yazılacak. Taşın neyi temsil ettiğini ve nereden ilham alındığını 2-3 cümleyle anlatın.",
       "why": "Neden bu şekil seçildi? Form, oran ve detayların neyi anlattığını yazın.",
       "moves": "Her yöne bir kare gider. Rok yapabilir."
     },
     {
       "id": "vezir", "role": "q", "name": "Vezir", "team": "Ekip adı",
-      "model": "", "icon": "",
+      "model": "models/vezir.glb", "icon": "",
       "story": "Bu taşın hikâyesi ekip tarafından yazılacak.",
       "why": "Neden bu şekil seçildi?",
       "moves": "Düz ve çapraz, istediği kadar kare gider."
@@ -40,7 +40,7 @@
     },
     {
       "id": "piyon", "role": "p", "name": "Piyon", "team": "Ekip adı",
-      "model": "", "icon": "",
+      "model": "models/piyon.glb", "icon": "",
       "story": "Bu taşın hikâyesi ekip tarafından yazılacak.",
       "why": "Neden bu şekil seçildi?",
       "moves": "İleri bir kare, ilk hamlede iki kare gider. Çapraz alır."
