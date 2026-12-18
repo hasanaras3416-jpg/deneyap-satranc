@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Deneyap Satranç</title>
-  <meta name="claude:search" content="Deneyap ekiplerinin tasarladığı özel satranç taşlarıyla yapay zekâya karşı oynanan tarayıcı satranç oyunu. Kuş bakışı tahta, sol üstte menü, ikinci sekmede taşların döndürülebilir 3B modelleri ve tasarım hikâyeleri var. Koyu, sade, premium görünümlü bir satranç uygulaması.">
-  <meta name="description" content="Deneyap ekiplerinin tasarladığı özel satranç taşları: yapay zekâya karşı oyun ve 3B taş envanteri.">
-  <meta name="theme-color" content="#0c0c0e">
+  <meta name="claude:search" content="Deneyap ekiplerinin tasarladığı, Anadolu tarihinden ilham alan satranç takımının sitesi. Yapay zekâya karşı oyun, seçilen taşın adını, puanını ve hareketini anlatan öğrenme kartı, ele geçirilen taşların puan dengesi ve her taş için müze vitrini gibi 3B sergi sayfası var. Simsiyah zemin, fildişi yazı, koyu Türk kırmızısı vurgu, Göktürk yazısıyla süs.">
+  <meta name="description" content="Anadolu'dan ilham alan, Deneyap ekiplerinin tasarladığı satranç takımı: yapay zekâya karşı oyna, taşların hikâyesini 3B vitrinde keşfet.">
+  <meta name="theme-color" content="#000000">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;500;600&family=Marcellus&family=Noto+Sans+Old+Turkic&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
   <script type="importmap">
   {
@@ -25,29 +25,62 @@
     <button class="menu-btn" id="menuBtn" aria-label="Menüyü aç" aria-expanded="false" aria-controls="drawer">
       <span></span><span></span><span></span>
     </button>
-    <div class="brand"><span class="brand-mark">◆</span> DENEYAP <span class="thin">SATRANÇ</span></div>
+    <a class="brand" href="#oyun" aria-label="Deneyap Satranç, oyuna dön">
+      <!-- marka işareti: Hisarcık'ın silüeti, tepesinde bayrak -->
+      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
+        <path class="bm-tower" d="M7.0 30 L25.0 30 L25.0 28.8 L23.2 27.8 L23.2 11.6 L21.6 11.6 L21.6 12.9 L20.5 12.9 L20.5 6.8 L18.8 6.8 L18.8 8.2 L17.1 8.2 L17.1 6.8 L16.4 6.8 L16.4 1.6 L15.6 1.6 L15.6 6.8 L14.9 6.8 L14.9 8.2 L13.2 8.2 L13.2 6.8 L11.5 6.8 L11.5 12.9 L10.4 12.9 L10.4 11.6 L8.8 11.6 L8.8 27.8 L7.0 28.8 Z"/>
+        <path class="bm-flag" d="M16.4 1.6 L22.6 1.6 L22.6 5.6 L16.4 5.6 Z"/>
+      </svg>
+      <span class="brand-name">Deneyap Satranç</span>
+    </a>
     <div class="view-name" id="viewName">Oyun</div>
   </header>
 
   <nav class="drawer" id="drawer" aria-hidden="true">
-    <div class="drawer-head">Menü</div>
-    <a href="#oyun" data-view="oyun" class="nav-item"><span class="nav-num">01</span> Oyun</a>
-    <a href="#envanter" data-view="envanter" class="nav-item"><span class="nav-num">02</span> Taş Envanteri</a>
-    <div class="drawer-foot">Deneyap Teknoloji Atölyeleri<br>ekip tasarımları</div>
+    <a href="#oyun" data-view="oyun" class="nav-item">
+      <span class="nav-title">Oyun</span>
+      <span class="nav-desc">Yapay zekâya karşı oyna, taşları tanıyarak öğren.</span>
+    </a>
+    <a href="#envanter" data-view="envanter" class="nav-item">
+      <span class="nav-title">Taş envanteri</span>
+      <span class="nav-desc">Her taşın 3B modeli, hikâyesi ve atölyeden fotoğrafları.</span>
+    </a>
+    <div class="drawer-foot">
+      <p class="motto" lang="otk" dir="rtl">𐰉𐰀𐰞𐰍𐰀𐰽 : 𐰀𐱃𐰞𐰃𐰍𐰞𐰀𐰺𐰃</p>
+      <p class="motto-note">Kale Süvarileri'nin sloganı, Göktürk yazısıyla.</p>
+      <p>Deneyap Teknoloji Atölyeleri ekiplerinin tasarladığı satranç takımı.</p>
+    </div>
   </nav>
   <div class="scrim" id="scrim"></div>
 
   <main>
-    <!-- 01 OYUN -->
+    <!-- OYUN -->
     <section class="view" id="view-oyun">
       <div class="game">
         <div class="board-wrap">
-          <div class="player-tag" id="tagTop"><span class="dot"></span><span class="who">Yapay zekâ</span><span class="thinking" id="thinking">düşünüyor</span></div>
+          <div class="player-tag" id="tagTop">
+            <span class="dot"></span><span class="who">Yapay zekâ</span>
+            <span class="material" id="matTop"></span>
+            <span class="thinking" id="thinking">düşünüyor</span>
+          </div>
           <div class="board" id="board" role="grid" aria-label="Satranç tahtası"></div>
-          <div class="player-tag" id="tagBottom"><span class="dot"></span><span class="who">Sen</span></div>
+          <div class="player-tag" id="tagBottom">
+            <span class="dot"></span><span class="who">Sen</span>
+            <span class="material" id="matBottom"></span>
+          </div>
         </div>
+
         <aside class="panel">
-          <div class="status" id="status">Senin hamlen</div>
+          <div class="status" id="status" aria-live="polite">Senin hamlen</div>
+
+          <section class="piece-card" id="pieceCard" aria-label="Seçili taş"></section>
+
+          <label class="learn">
+            <input type="checkbox" id="learn" checked>
+            <span class="learn-switch" aria-hidden="true"></span>
+            <span class="learn-text"><strong>Öğren</strong><span>Gidebileceği kareleri ve hareketini hep göster</span></span>
+          </label>
+
           <div class="controls">
             <label>Seviye
               <select id="level">
@@ -56,7 +89,7 @@
                 <option value="3">Zor</option>
               </select>
             </label>
-            <label>Renk
+            <label>Rengin
               <select id="side">
                 <option value="w" selected>Beyaz</option>
                 <option value="b">Siyah</option>
@@ -68,16 +101,22 @@
             <button id="undo" class="btn">Geri al</button>
             <button id="flip" class="btn">Çevir</button>
           </div>
-          <div class="moves-head">Hamleler</div>
-          <ol class="moves" id="moves"></ol>
+          <details class="moves-box" open>
+            <summary>Hamleler</summary>
+            <ol class="moves" id="moves"></ol>
+          </details>
         </aside>
       </div>
-      <div class="promo" id="promo" hidden><div class="promo-card" id="promoCard"></div></div>
+      <div class="promo" id="promo" hidden><div class="promo-card" id="promoCard" role="dialog" aria-label="Piyon hangi taşa dönüşsün?"></div></div>
     </section>
 
-    <!-- 02 ENVANTER -->
+    <!-- ENVANTER -->
     <section class="view" id="view-envanter" hidden>
       <div class="inv">
+        <header class="inv-intro">
+          <h1>Anadolu'dan bir satranç takımı</h1>
+          <p>Bu takımın her taşını bir Deneyap ekibi tasarladı. Amaç, satrancı gençlere sevdirmek ve her taşla tarihimizden bir parçayı anlatmak. Taşı seç, döndür, hikâyesini oku.</p>
+        </header>
         <div class="inv-list" id="invList" role="tablist" aria-label="Taşlar"></div>
         <div class="inv-main">
           <div class="viewer" id="viewer" data-side="w">
@@ -85,14 +124,24 @@
               <button type="button" data-side="w" aria-pressed="true"><span class="swatch w"></span>Beyaz</button>
               <button type="button" data-side="b" aria-pressed="false"><span class="swatch b"></span>Siyah</button>
             </div>
-            <div class="viewer-hint">Sürükle: döndür · Kaydır: yakınlaş</div>
+            <div class="viewer-hint">Döndürmek için sürükle, yakınlaşmak için kaydır</div>
             <div class="viewer-badge" id="viewerBadge"></div>
           </div>
-          <article class="inv-text" id="invText"></article>
+          <article class="exhibit" id="invText"></article>
         </div>
       </div>
     </section>
   </main>
+
+  <dialog class="lightbox" id="lightbox" aria-label="Fotoğraf">
+    <figure>
+      <img id="lbImg" alt="">
+      <figcaption id="lbCap"></figcaption>
+    </figure>
+    <button class="lb-btn lb-prev" id="lbPrev" aria-label="Önceki fotoğraf">‹</button>
+    <button class="lb-btn lb-next" id="lbNext" aria-label="Sonraki fotoğraf">›</button>
+    <button class="lb-close" id="lbClose">Kapat</button>
+  </dialog>
 
   <script type="module" src="js/app.js"></script>
 </body>

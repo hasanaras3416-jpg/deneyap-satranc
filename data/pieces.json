@@ -1,46 +1,108 @@
 {
-  "_not": "Ekipler kendi taşlarını buraya ekler. 'model' alanına models/ klasöründeki .glb veya .stl dosyasının yolu yazılır; boşsa sitede yer tutucu model görünür. 'texture' alanına ekibin gönderdiği görselin (.png/.jpg/.webp) yolu yazılırsa 3B modelin etrafına deri gibi sarılır; boşsa düz fildişi/abanoz yüzey kullanılır. 'board' bölümü tahtada hangi rolde hangi taşın görüneceğini seçer.",
-  "board": { "k": "sah", "q": "vezir", "r": "kale", "b": "fil", "n": "at", "p": "piyon" },
+  "_not": "Ekipler kendi taşlarını buraya ekler. 'model' alanına models/ klasöründeki .glb veya .stl dosyasının yolu yazılır; boşsa sitede yer tutucu model görünür. 'texture' alanına ekibin gönderdiği görselin (.png/.jpg/.webp) yolu yazılırsa 3B modelin etrafına deri gibi sarılır; boşsa düz fildişi/abanoz yüzey kullanılır. 'points' taşın puanıdır (şahta yok). 'short' oyun ekranındaki kartta görünen tek cümlelik hikâyedir. 'photos' atölye fotoğraflarıdır ({src, caption}); 'symbol' taşın altındaki semboldür ({src, caption}). 'paint': 'drips' yazılırsa 3B modele mazgallardan akan kırmızı boya çizilir; kırmızının miktarı puana göre artar. 'board' bölümü tahtada hangi rolde hangi taşın görüneceğini seçer.",
+  "board": {
+    "k": "sah",
+    "q": "vezir",
+    "r": "kale",
+    "b": "fil",
+    "n": "at",
+    "p": "piyon"
+  },
   "customRules": {},
   "pieces": [
     {
-      "id": "sah", "role": "k", "name": "Şah", "team": "Ekip adı",
-      "model": "models/sah.glb", "icon": "", "texture": "",
+      "id": "sah",
+      "role": "k",
+      "name": "Şah",
+      "team": "Ekip adı",
+      "model": "models/sah.glb",
+      "icon": "",
+      "texture": "",
       "story": "Bu taşın hikâyesi ekip tarafından yazılacak. Taşın neyi temsil ettiğini ve nereden ilham alındığını 2-3 cümleyle anlatın.",
       "why": "Neden bu şekil seçildi? Form, oran ve detayların neyi anlattığını yazın.",
       "moves": "Her yöne bir kare gider. Rok yapabilir."
     },
     {
-      "id": "vezir", "role": "q", "name": "Vezir", "team": "Ekip adı",
-      "model": "models/vezir.glb", "icon": "", "texture": "",
+      "id": "vezir",
+      "role": "q",
+      "name": "Vezir",
+      "team": "Ekip adı",
+      "points": 9,
+      "model": "models/vezir.glb",
+      "icon": "",
+      "texture": "",
       "story": "Bu taşın hikâyesi ekip tarafından yazılacak.",
       "why": "Neden bu şekil seçildi?",
       "moves": "Düz ve çapraz, istediği kadar kare gider."
     },
     {
-      "id": "kale", "role": "r", "name": "Kale", "team": "Ekip adı",
-      "model": "models/kale.glb", "icon": "", "texture": "",
-      "story": "Bu taşın hikâyesi ekip tarafından yazılacak.",
-      "why": "Neden bu şekil seçildi?",
-      "moves": "Düz çizgide istediği kadar kare gider."
+      "id": "kale",
+      "role": "r",
+      "name": "Hisarcık",
+      "team": "Kale Süvarileri",
+      "points": 5,
+      "short": "Rumeli ve Anadolu hisarlarından doğdu; mazgallarından bayrak kırmızısı akıyor.",
+      "model": "models/kale.glb",
+      "icon": "",
+      "texture": "",
+      "story": "Satranç birçok çocuğa ve gence sıkıcı geliyor, çoğu da bir süre sonra bırakıyor. Bu satranç takımı, oyunu onlara sevdirmek ve kendi tarihlerini tanıtmak için yapıldı. Gençlerle yaptığımız ankette en çok ilgi tarihe çıktı; en ilginç bulunan kaleler de Rumeli Hisarı ile Anadolu Hisarı oldu. Hisarcık bu iki hisardan doğdu.",
+      "why": "Hisarlar gibi altta geniş, yukarı doğru daralıyor. Her katın çevresinde bir mazgal sırası, tepesinde Türk bayrağı var. Ahşap bir silindir tornada çekildi, ayrıntılar el motoruyla oyuldu, sonra zımparalanıp boyandı. Ahşabı seçtik, çünkü ucuz ve kolay işleniyor.\n\nMazgallardan aşağı kan gibi akan bayrak kırmızısı bağımsızlığı ve Türk kültürünü anlatıyor. Siyah zor günleri hatırlatıyor ve taşın hangi tarafta olduğunu gösteriyor. Kırmızının miktarı taşın puanını söylüyor: 5 puanlık kalede, 3 puanlık attan daha çok kırmızı var.",
+      "moves": "Düz çizgide ileri, geri ya da yana istediği kadar gider. Önüne çıkan taşın üstünden atlayamaz. Şahla birlikte rok yapabilir.",
+      "paint": "drips",
+      "motto": {
+        "text": "𐰉𐰀𐰞𐰍𐰀𐰽 : 𐰀𐱃𐰞𐰃𐰍𐰞𐰀𐰺𐰃",
+        "caption": "Takımın sloganı, Göktürk yazısıyla"
+      },
+      "photos": [
+        {
+          "src": "assets/kale/kale-final.jpg",
+          "caption": "Bitmiş Hisarcık: siyah gövde, mazgallardan akan kırmızı, tepede bayrak."
+        },
+        {
+          "src": "assets/kale/kale-ahsap.jpg",
+          "caption": "Tornadan yeni çıkmış, henüz boyanmamış iki kale."
+        }
+      ],
+      "symbol": {
+        "src": "assets/kale/kale-sembol.jpg",
+        "caption": "Takımdaki her taşın altında bir sembol var. Kalenin sembolünde savunmayı anlatan geleneksel kalkan motifi, İstanbul'un fethinde Haliç'e gerilen zincir ve ortada Türk Devletleri Teşkilatı'nın logosu bir araya geliyor."
+      }
     },
     {
-      "id": "fil", "role": "b", "name": "Fil", "team": "Ekip adı",
-      "model": "", "icon": "", "texture": "",
+      "id": "fil",
+      "role": "b",
+      "name": "Fil",
+      "team": "Ekip adı",
+      "points": 3,
+      "model": "",
+      "icon": "",
+      "texture": "",
       "story": "Bu taşın hikâyesi ekip tarafından yazılacak.",
       "why": "Neden bu şekil seçildi?",
       "moves": "Çaprazda istediği kadar kare gider."
     },
     {
-      "id": "at", "role": "n", "name": "At", "team": "Ekip adı",
-      "model": "", "icon": "", "texture": "",
+      "id": "at",
+      "role": "n",
+      "name": "At",
+      "team": "Ekip adı",
+      "points": 3,
+      "model": "",
+      "icon": "",
+      "texture": "",
       "story": "Bu taşın hikâyesi ekip tarafından yazılacak.",
       "why": "Neden bu şekil seçildi?",
       "moves": "L şeklinde gider, taşların üstünden atlar."
     },
     {
-      "id": "piyon", "role": "p", "name": "Piyon", "team": "Ekip adı",
-      "model": "models/piyon.glb", "icon": "", "texture": "",
+      "id": "piyon",
+      "role": "p",
+      "name": "Piyon",
+      "team": "Ekip adı",
+      "points": 1,
+      "model": "models/piyon.glb",
+      "icon": "",
+      "texture": "",
       "story": "Bu taşın hikâyesi ekip tarafından yazılacak.",
       "why": "Neden bu şekil seçildi?",
       "moves": "İleri bir kare, ilk hamlede iki kare gider. Çapraz alır."

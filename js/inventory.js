@@ -1,4 +1,4 @@
-// Taş envanteri: tek bir 3B görüntüleyici + açıklamalar.
+// Taş envanteri: tek bir 3B görüntüleyici + müze vitrini gibi sergi metni.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -9,9 +9,12 @@ import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 const GLYPH = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' };
 const ROLE_NAME = { k: 'Şah', q: 'Vezir', r: 'Kale', b: 'Fil', n: 'At', p: 'Piyon' };
 const esc = (t = '') => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const paras = (t = '') => String(t).split(/\n\s*\n/).map((x) => `<p>${esc(x.trim())}</p>`).join('');
+// "Ekip adı" şablondaki yer tutucu metin: henüz ekip yok demek
+const hasTeam = (p) => !!(p && p.team && p.team.trim() && p.team.trim() !== 'Ekip adı');
 
 let renderer, scene, camera, controls, current, material;
-let side = 'w', currentTexture = null, skinMats = null, loadToken = 0;
+let side = 'w', skin = null, loadToken = 0, pieces = [], activeIndex = -1;
 
 /* ---- malzemeler: cilalı fildişi ve parlak abanoz ---- */
 const MATS = {
@@ -32,18 +35,33 @@ const MATS = {
 const SKIN_TINT = { w: 0xffffff, b: 0x4a4642 };
 material = MATS.w; // yer tutucu geometriler bu referansla kurulur, sonra applyLook() günceller
 
-export function initInventory(data) {
-  const pieces = data.pieces || [];
+export function initInventory(data, initialId) {
+  pieces = data.pieces || [];
   const list = document.getElementById('invList');
   list.innerHTML = pieces.map((p, i) => `
-    <button class="inv-item" role="tab" data-i="${i}">
-      <span class="inv-glyph">${GLYPH[p.role] || '◆'}&#xFE0E;</span>
-      <span><div class="inv-name">${esc(p.name)}</div><div class="inv-team">${esc(p.team)}</div></span>
+    <button class="inv-item" role="tab" aria-selected="false" data-i="${i}">
+      <span class="inv-glyph" aria-hidden="true">${GLYPH[p.role] || '◆'}&#xFE0E;</span>
+      <span class="inv-label">
+        <span class="inv-name">${esc(p.name)}</span>
+        <span class="inv-team">${hasTeam(p) ? esc(p.team) : 'Ekip bekleniyor'}</span>
+      </span>
+      <span class="inv-pts" aria-label="${typeof p.points === 'number' ? p.points + ' puan' : 'puanı yok'}">${typeof p.points === 'number' ? p.points : '∞'}</span>
     </button>`).join('');
-  list.onclick = (e) => { const b = e.target.closest('.inv-item'); if (b) select(pieces, +b.dataset.i); };
+  list.onclick = (e) => { const b = e.target.closest('.inv-item'); if (b) select(+b.dataset.i, true); };
+  // ok tuşlarıyla taşlar arasında gezinme
+  list.onkeydown = (e) => {
+    const d = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
+    if (!d || !pieces.length) return;
+    e.preventDefault();
+    const i = (activeIndex + d + pieces.length) % pieces.length;
+    select(i, true); list.querySelector(`[data-i="${i}"]`).focus();
+  };
   setupViewer();
   setupSideToggle();
-  if (pieces.length) select(pieces, 0);
+  setupLightbox();
+  const start = Math.max(0, pieces.findIndex((p) => p.id === initialId));
+  if (pieces.length) select(start, false);
+  return { show: (id) => { const i = pieces.findIndex((p) => p.id === id); if (i >= 0 && i !== activeIndex) select(i, false); } };
 }
 
 function setupViewer() {
@@ -75,7 +93,7 @@ function setupViewer() {
 
   controls = new OrbitControls(camera, renderer.domElement);
   controls.target.set(0, 0.5, 0);
-  controls.enableDamping = true; controls.autoRotate = true; controls.autoRotateSpeed = 1.2;
+  controls.enableDamping = true; controls.autoRotate = !matchMedia('(prefers-reduced-motion: reduce)').matches; controls.autoRotateSpeed = 1.2;
   controls.minDistance = 1.2; controls.maxDistance = 6; controls.maxPolarAngle = Math.PI * 0.49;
   renderer.domElement.addEventListener('pointerdown', () => (controls.autoRotate = false));
 
@@ -90,16 +108,65 @@ function setupViewer() {
   });
 }
 
-async function select(pieces, i) {
+/* ---- sergi metni: ad, ekip, puan, hikâye, atölye fotoğrafları, sembol ---- */
+function exhibitHTML(p) {
+  const team = hasTeam(p);
+  const pts = typeof p.points === 'number' ? p.points : null;
+  const photos = Array.isArray(p.photos) ? p.photos.filter((x) => x && x.src) : [];
+  const sym = p.symbol && (typeof p.symbol === 'string' ? { src: p.symbol } : p.symbol);
+  const motto = p.motto && (typeof p.motto === 'string' ? { text: p.motto } : p.motto);
+  return `
+    <header class="ex-head">
+      <div class="ex-name">
+        ${(ROLE_NAME[p.role] || 'Özel taş') !== p.name ? `<p class="ex-role">${esc(ROLE_NAME[p.role] || 'Özel taş')}</p>` : ''}
+        <h1>${esc(p.name)}</h1>
+        <p class="ex-team">${team ? esc(p.team) : 'Bu taşın ekibi henüz malzemesini göndermedi.'}</p>
+      </div>
+      <div class="ex-points${pts === null ? ' king' : ''}">
+        <b>${pts === null ? '∞' : pts}</b><span>${pts === null ? 'paha biçilmez' : 'puan'}</span>
+      </div>
+    </header>
+    ${motto && motto.text ? `<div class="ex-motto"><p class="motto" lang="otk" dir="rtl">${esc(motto.text)}</p>${motto.caption ? `<p class="motto-note">${esc(motto.caption)}</p>` : ''}</div>` : ''}
+    <div class="ex-body">
+      <section${team ? '' : ' class="pending"'}><h2>Hikâyesi</h2>${paras(p.story)}</section>
+      <section${team ? '' : ' class="pending"'}><h2>Neden bu tasarım</h2>${paras(p.why)}</section>
+      <section><h2>Nasıl gider</h2>${paras(p.moves)}</section>
+    </div>
+    ${photos.length ? `
+    <section class="ex-photos">
+      <h2>Atölyeden</h2>
+      <ul class="strip">${photos.map((ph, k) => `
+        <li><button type="button" class="thumb" data-k="${k}" aria-label="Fotoğrafı büyüt: ${esc(ph.caption || p.name)}">
+          <img src="${esc(ph.src)}" alt="" loading="lazy" decoding="async">
+        </button></li>`).join('')}
+      </ul>
+    </section>` : ''}
+    ${sym && sym.src ? `
+    <section class="ex-symbol">
+      <button type="button" class="symbol-btn" aria-label="Sembolü büyüt"><img class="symbol-img" src="${esc(sym.src)}" alt="${esc(p.name)} taşının sembolü" loading="lazy" decoding="async"></button>
+      <div><h2>Taşın altındaki sembol</h2>${sym.caption ? `<p>${esc(sym.caption)}</p>` : ''}</div>
+    </section>` : ''}`;
+}
+
+async function select(i, fromUser) {
   const p = pieces[i];
-  document.querySelectorAll('.inv-item').forEach((b) => b.classList.toggle('active', +b.dataset.i === i));
-  document.getElementById('invText').innerHTML = `
-    <div class="kicker">${esc(ROLE_NAME[p.role] || 'Özel taş')}</div>
-    <h1>${esc(p.name)}</h1>
-    <div class="team">${esc(p.team)}</div>
-    <h2>Hikâyesi</h2><p>${esc(p.story)}</p>
-    <h2>Neden bu tasarım</h2><p>${esc(p.why)}</p>
-    <h2>Hareketi</h2><p>${esc(p.moves)}</p>`;
+  if (!p) return;
+  activeIndex = i;
+  document.querySelectorAll('.inv-item').forEach((b) => {
+    const on = +b.dataset.i === i;
+    b.classList.toggle('active', on); b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1;
+  });
+  const text = document.getElementById('invText');
+  text.innerHTML = exhibitHTML(p);
+  const photos = (p.photos || []).filter((x) => x && x.src);
+  text.querySelectorAll('.thumb').forEach((b) => (b.onclick = () => openLightbox(photos, +b.dataset.k)));
+  const symBtn = text.querySelector('.symbol-btn');
+  if (symBtn) {
+    const sym = typeof p.symbol === 'string' ? { src: p.symbol } : p.symbol;
+    symBtn.onclick = () => openLightbox([{ ...sym, symbol: true }], 0);
+  }
+  if (fromUser && location.hash.startsWith('#envanter')) history.replaceState(null, '', `#envanter/${encodeURIComponent(p.id)}`);
+
   const badge = document.getElementById('viewerBadge');
   const token = ++loadToken;
   let obj, label;
@@ -108,22 +175,101 @@ async function select(pieces, i) {
     label = p.model ? 'Ekip modeli' : 'Yer tutucu model';
   } catch (e) {
     console.warn('Model yüklenemedi:', p.model, e);
-    obj = placeholder(p.role); label = 'Model yüklenemedi · yer tutucu';
+    obj = placeholder(p.role); label = 'Model yüklenemedi, yer tutucu gösteriliyor';
   }
   let tex = null;
   if (p.texture) {
     try { tex = await loadTexture(p.texture); } catch (e) { console.warn('Doku yüklenemedi:', p.texture, e); }
   }
   if (token !== loadToken) { if (tex) tex.dispose(); return; } // bu arada başka taş seçildi
-  badge.textContent = label + (tex ? ' · ekip dokusu' : '');
   fit(obj);
-  if (tex) cylindricalUV(obj);
-  if (currentTexture) currentTexture.dispose();
-  currentTexture = tex;
+  let next = null;
+  if (tex) {
+    next = { w: tex, b: tex, tint: SKIN_TINT, paint: false };
+    label += ', ekip dokusu';
+  } else if (p.paint === 'drips') {
+    next = { w: paintTexture(p.points, 'w', p.id), b: paintTexture(p.points, 'b', p.id), tint: { w: 0xffffff, b: 0xffffff }, paint: true };
+    label += ', boyası temsilî';
+  }
+  if (next) cylindricalUV(obj);
+  badge.textContent = label;
+  disposeSkin();
+  skin = next;
   if (current) scene.remove(current);
   current = obj; scene.add(obj);
   applyLook();
-  controls.autoRotate = true;
+  controls.autoRotate = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+function disposeSkin() {
+  if (!skin) return;
+  new Set([skin.w, skin.b]).forEach((t) => t && t.dispose());
+  if (skin.mats) Object.values(skin.mats).forEach((m) => m.dispose());
+  skin = null;
+}
+
+/*
+ * Kale Süvarileri'nin boyası: siyah gövdede mazgallardan aşağı akan bayrak kırmızısı.
+ * Kırmızının miktarı taşın puanıyla artar (ekibin fikri). Resim dosyası yok, tuvalde çizilir.
+ * Silindirik UV'de v=1 taşın tepesi; tuvalin üst satırı da tepeye denk gelir.
+ * Kat yükseklikleri models/kale.glb'ye göre (taş boyuna oranla): üst mazgal 0.833, alt mazgal 0.667.
+ */
+function paintTexture(points = 3, which = 'b', seedText = '') {
+  const W = 1024, H = 1024;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const g = cv.getContext('2d');
+  let seed = 7; for (const ch of seedText + which) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
+  const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+  const black = which === 'b';
+  const y = (v) => (1 - v) * H;
+
+  g.fillStyle = black ? '#0d0c0b' : '#f3ede1';
+  g.fillRect(0, 0, W, H);
+  // tornanın bıraktığı ince yatay halkalar
+  for (let k = 0; k < 260; k++) {
+    g.fillStyle = black ? `rgba(255,240,225,${0.012 + rnd() * 0.02})` : `rgba(120,90,60,${0.015 + rnd() * 0.025})`;
+    g.fillRect(0, rnd() * H, W, 1 + rnd() * 2);
+  }
+  // bayrak direği: açık ahşap
+  g.fillStyle = '#cdb48e'; g.fillRect(0, 0, W, y(0.842));
+
+  const RED = black ? ['#8e0f17', '#a5141d', '#7a0c13'] : ['#a3151d', '#b21a23', '#8e1118'];
+  const levels = [{ v: 0.833, floor: 0.68 }, { v: 0.667, floor: 0.10 }];
+  // mazgalların tepesi kırmızı
+  for (const L of levels) {
+    const band = black ? 22 : 10;
+    g.fillStyle = RED[0]; g.fillRect(0, y(L.v) - 6, W, band);
+    // bandın alt kenarı fırça izi gibi düzensiz olsun
+    for (let x = 0; x < W; x += 6 + rnd() * 10) drip(g, x, y(L.v) - 8 + band, 8 + rnd() * 14, 2 + rnd() * (black ? 12 : 5), rnd);
+  }
+
+  const pts = Math.max(1, Math.min(9, points || 3));
+  const count = Math.round(pts * (black ? 3.2 : 1.1));
+  for (let k = 0; k < count; k++) {
+    const L = levels[rnd() < 0.38 ? 0 : 1];
+    const room = (L.v - L.floor) * H;
+    const len = Math.min(room, H * (0.05 + rnd() * 0.045 * pts)) * (black ? 1 : 0.45);
+    const x = rnd() * W, w = (black ? 12 : 7) + rnd() * (black ? 22 : 10);
+    g.fillStyle = RED[Math.floor(rnd() * RED.length)];
+    for (const dx of [-W, 0, W]) drip(g, x + dx, y(L.v) - 4, w, len, rnd);
+  }
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping;
+  t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  return t;
+}
+
+// Tek damla: üstte geniş, aşağı inerken incelir, ucunda küçük bir boncuk.
+function drip(g, x, top, w, len, rnd) {
+  const neck = w * (0.35 + rnd() * 0.2), sway = (rnd() - 0.5) * w * 0.6;
+  g.beginPath();
+  g.moveTo(x - w / 2, top);
+  g.quadraticCurveTo(x - w / 2, top + len * 0.4, x - neck / 2 + sway, top + len * 0.85);
+  g.quadraticCurveTo(x + sway - neck * 0.9, top + len + neck * 0.8, x + sway, top + len + neck * 0.7);
+  g.quadraticCurveTo(x + sway + neck * 0.9, top + len + neck * 0.8, x + neck / 2 + sway, top + len * 0.85);
+  g.quadraticCurveTo(x + w / 2, top + len * 0.4, x + w / 2, top);
+  g.closePath(); g.fill();
 }
 
 /* ---- Beyaz / Siyah seçimi ---- */
@@ -139,20 +285,53 @@ function setupSideToggle() {
   };
 }
 
-// Seçili renge göre malzemeyi (ve varsa ekip dokusunu) sahnedeki taşa uygular.
+// Seçili renge göre malzemeyi (ve varsa ekip dokusunu ya da boyayı) sahnedeki taşa uygular.
 function applyLook() {
   document.getElementById('viewer').dataset.side = side;
   if (!current) return;
   let m = MATS[side];
-  if (currentTexture) {
-    if (!skinMats || skinMats.tex !== currentTexture) {
-      if (skinMats) { skinMats.w.dispose(); skinMats.b.dispose(); }
-      const make = (k) => { const c = MATS[k].clone(); c.map = currentTexture; c.color.set(SKIN_TINT[k]); return c; };
-      skinMats = { tex: currentTexture, w: make('w'), b: make('b') };
+  if (skin) {
+    skin.mats ||= {};
+    if (!skin.mats[side]) {
+      const c = MATS[side].clone();
+      c.map = skin[side]; c.color.set(skin.tint[side]);
+      // boya akrilik: cila biraz daha mat
+      if (skin.paint) { c.roughness = 0.42; c.clearcoat = 0.55; c.clearcoatRoughness = 0.2; c.sheen = 0; }
+      skin.mats[side] = c;
     }
-    m = skinMats[side];
+    m = skin.mats[side];
   }
   current.traverse((o) => { if (o.isMesh) o.material = m; });
+}
+
+/* ---- basit fotoğraf büyüteci ---- */
+let lbList = [], lbIndex = 0;
+function setupLightbox() {
+  const dlg = document.getElementById('lightbox');
+  if (!dlg) return;
+  document.getElementById('lbClose').onclick = () => dlg.close();
+  document.getElementById('lbPrev').onclick = () => showLightbox(lbIndex - 1);
+  document.getElementById('lbNext').onclick = () => showLightbox(lbIndex + 1);
+  dlg.addEventListener('click', (e) => { if (e.target === dlg) dlg.close(); }); // boşluğa tıkla: kapat
+  dlg.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowLeft') showLightbox(lbIndex - 1);
+    if (e.key === 'ArrowRight') showLightbox(lbIndex + 1);
+  });
+}
+function openLightbox(list, k) {
+  const dlg = document.getElementById('lightbox');
+  if (!dlg || !list.length) return;
+  lbList = list;
+  dlg.classList.toggle('single', list.length < 2);
+  showLightbox(k);
+  if (!dlg.open) dlg.showModal();
+}
+function showLightbox(k) {
+  lbIndex = (k + lbList.length) % lbList.length;
+  const it = lbList[lbIndex], img = document.getElementById('lbImg');
+  img.src = it.src; img.alt = it.caption || '';
+  img.classList.toggle('symbol-img', !!it.symbol);
+  document.getElementById('lbCap').textContent = it.caption || '';
 }
 
 async function loadTexture(url) {
