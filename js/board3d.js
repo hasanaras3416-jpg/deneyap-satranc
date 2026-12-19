@@ -1,6 +1,7 @@
-// Oyun ekranının 3B tahtası: simsiyah zeminde, stüdyo ışığında ahşap tahta.
+// Oyun ekranının 3B tahtası: simsiyah zeminde, stüdyo ışığında ekibin tahtası.
 // Beyaz taraf klasik Staunton taşları (kodla kurulur), siyah taraf ekiplerin modelleri (abanoz, el boyası).
-// Tahta yerine ekibin modeli takılabilir: pieces.json -> "board3d" (README'ye bak).
+// Tahta: pieces.json -> "board3d". "texture" varsa ekibin çizimi ince bir levhanın üstüne serilir;
+// doku yüklenemezse kodla çizilen ceviz tahta kalır. "model" ile ekibin 3B tahta dosyası da takılabilir (README).
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -10,10 +11,14 @@ import * as M from './board-math.js';
 import { stauntonGeometry } from './staunton.js';
 import { MATS, loadModelGeometry, loadModelScene, teamMaterial } from './paint.js';
 
-const FRAME = 0.62;              // çerçeve genişliği (kare = 1)
+const FRAME = 0.62;              // yedek ceviz tahtanın çerçeve genişliği (kare = 1)
 const BOARD_W = 8 + 2 * FRAME;
-const BOARD_H = 0.34;            // tahtanın kalınlığı
+const BOARD_H = 0.34;            // yedek ceviz tahtanın kalınlığı
 const TEX = 2048;
+const TEAM_H = 0.16;             // ekibin tahtası: çerçevesiz ince levha (kare 50 mm ise ~8 mm)
+
+// İşaret renkleri: akçaağaçta da siyah-kırmızı karede de okunsun diye iki tonlu (koyu hare + açık iç)
+const IVORY = 0xf7efdc, INK = 0x0b0705, GOLD = 0xe9b45c;
 
 export async function createBoard3D(host, { data = {}, onTap = () => {}, onLoading = () => {} } = {}) {
   const coarse = matchMedia('(pointer: coarse)').matches;
@@ -54,21 +59,36 @@ export async function createBoard3D(host, { data = {}, onTap = () => {}, onLoadi
   const sky = new THREE.HemisphereLight(0xfff2e0, 0x24170e, 0.55);
   scene.add(key, rim, fill, sky);
 
+  // Yükleniyor göstergesi: tahta dokusu ve ekip modelleri ayrı ayrı yüklenir, hepsi bitince söner
+  let loadingCount = 0;
+  const busy = (d) => { loadingCount += d; onLoading(loadingCount > 0); };
+
+  /* ---------- tahta ---------- */
+  const boardGroup = new THREE.Group();
+  scene.add(boardGroup);
+  const boardCfg = data.board3d || {};
+  await waitFont();
+  let slab = null;
+  if (boardCfg.texture) {
+    busy(1);
+    try { slab = await teamBoard(renderer, boardCfg); } catch (e) { console.warn('Tahta dokusu yüklenemedi, kodla çizilen tahta kullanılıyor:', boardCfg.texture, e); }
+    busy(-1);
+  }
+  if (!slab) slab = buildBoard(renderer);
+  boardGroup.add(slab.group);
+  // kamera kadrajı için yarı genişlik (ekibin tahtasında zemindeki koordinatlar da kadraja girsin)
+  const boardHalf = slab.half + (slab.team ? 0.62 : 0);
+
   // Zemin: tahtanın altında karanlığa doğru sönen sıcak bir ışık havuzu + tahtanın gölgesi
-  const floorY = -BOARD_H;
+  const floorY = -slab.height;
   const floor = new THREE.Mesh(new THREE.CircleGeometry(26, 64), new THREE.MeshBasicMaterial({ map: radialTexture(), depthWrite: false }));
   floor.rotation.x = -Math.PI / 2; floor.position.y = floorY - 0.002;
   const shadowCatcher = new THREE.Mesh(new THREE.PlaneGeometry(20, 20), new THREE.ShadowMaterial({ opacity: 0.55 }));
   shadowCatcher.rotation.x = -Math.PI / 2; shadowCatcher.position.y = floorY; shadowCatcher.receiveShadow = true;
   scene.add(floor, shadowCatcher);
-
-  /* ---------- tahta ---------- */
-  const boardGroup = new THREE.Group();
-  scene.add(boardGroup);
-  await waitFont();
-  const procedural = buildBoard(renderer);
-  boardGroup.add(procedural);
-  if (data.board3d && data.board3d.model) loadCustomBoard(data.board3d);
+  // Ekibin tahtasında koordinat yok: harfler ve rakamlar tahtanın dışında, zemine silik yazılır
+  if (slab.team) { const lab = floorLabels(renderer); lab.position.y = floorY + 0.001; scene.add(lab); }
+  if (boardCfg.model) loadCustomBoard(boardCfg);
 
   /* ---------- taşlar ---------- */
   const pieceGroup = new THREE.Group();
@@ -120,7 +140,7 @@ export async function createBoard3D(host, { data = {}, onTap = () => {}, onLoadi
   // Ekip modelleri gelince siyah taşları değiştir
   const roles = ['k', 'q', 'r', 'b', 'n', 'p'];
   const pending = roles.filter((r) => info(r) && info(r).model);
-  if (pending.length) onLoading(true);
+  if (pending.length) busy(1);
   const teamReady = Promise.all(pending.map(async (r) => {
     const p = info(r);
     try {
@@ -130,7 +150,7 @@ export async function createBoard3D(host, { data = {}, onTap = () => {}, onLoadi
       for (const o of objs.values()) if (o.color === 'b' && o.role === r && !o.isTeam) swapLook(o);
       dirty = true;
     } catch (e) { console.warn('Ekip modeli yüklenemedi:', p.model, e); }
-  })).finally(() => onLoading(false));
+  })).finally(() => { if (pending.length) busy(-1); });
 
   function swapLook(o) {
     const look = lookFor(o.color, o.role);
@@ -142,21 +162,32 @@ export async function createBoard3D(host, { data = {}, onTap = () => {}, onLoadi
   const overlay = new THREE.Group();
   overlay.position.y = 0.004;
   scene.add(overlay);
-  const flat = (geo, color, opacity, extra = {}) => {
+  const flat = (geo, color, opacity, extra = {}, order = 2) => {
     const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
-      color, transparent: true, opacity, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, ...extra,
+      color, transparent: true, opacity, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, ...extra,
     }));
-    m.rotation.x = -Math.PI / 2; m.renderOrder = 2; m.visible = false; overlay.add(m); return m;
+    m.rotation.x = -Math.PI / 2; m.renderOrder = order; m.visible = false; overlay.add(m); return m;
+  };
+  // İki tonlu işaret: altta koyu hare (akçaağaçta okunur), üstte açık iç (siyah karede okunur)
+  const duo = (dark, light, op = 1) => {
+    const g = new THREE.Group(); g.visible = false; overlay.add(g);
+    for (const [geo, color, o, order] of [[dark, INK, 0.5 * op, 2], [light, IVORY, 0.95 * op, 3]]) {
+      const m = flat(geo, color, o, {}, order); m.visible = true; overlay.remove(m); g.add(m);
+    }
+    return g;
   };
   const squareGeo = new THREE.PlaneGeometry(1, 1);
-  const lastMarks = [flat(squareGeo, 0x7e0f16, 0.36), flat(squareGeo, 0x7e0f16, 0.46)];
-  const selMark = flat(squareGeo, 0x8e1219, 0.4);
-  const selRing = flat(new THREE.RingGeometry(0.4, 0.46, 48), 0xd23a42, 0.95);
-  const hoverMark = flat(frameGeo(), 0xede6d6, 0.55);
+  const tint = (o) => flat(squareGeo, GOLD, o);
+  // son hamle: altın rengi hafif dolgu + ince altın çerçeve
+  const lastMarks = [0, 1].map((k) => { const g = new THREE.Group(); g.add(tint(k ? 0.34 : 0.24), flat(frameGeo(0.5, 0.465), GOLD, 0.9, {}, 3)); g.children.forEach((m) => (m.visible = true)); g.visible = false; overlay.add(g); return g; });
+  const selMark = tint(0.3);
+  const selRing = duo(new THREE.RingGeometry(0.385, 0.475, 56), new THREE.RingGeometry(0.4, 0.46, 56));
+  const hoverMark = duo(frameGeo(0.5, 0.43), frameGeo(0.485, 0.445), 0.8);
   const checkMark = flat(new THREE.PlaneGeometry(1.5, 1.5), 0xffffff, 1, { map: glowTexture(), blending: THREE.AdditiveBlending });
-  const dotGeo = new THREE.CircleGeometry(0.13, 32), ringGeo = new THREE.RingGeometry(0.37, 0.45, 48);
+  const dotGeo = [new THREE.CircleGeometry(0.155, 40), new THREE.CircleGeometry(0.115, 40)];
+  const ringGeo = [new THREE.RingGeometry(0.355, 0.475, 56), new THREE.RingGeometry(0.375, 0.455, 56)];
   const hintPool = [];
-  const hint = (k) => hintPool[k] ||= { dot: flat(dotGeo, 0xa81c25, 0.78), ring: flat(ringGeo, 0xb3202a, 0.8) };
+  const hint = (k) => hintPool[k] ||= { dot: duo(...dotGeo, 0.9), ring: duo(...ringGeo, 0.9) };
   const at = (m, sq) => { const w = M.sqToWorld(sq); m.position.set(w.x, 0, w.z); m.visible = true; };
 
   let view = null, animating = false, hoverSq = -1;
@@ -204,7 +235,7 @@ export async function createBoard3D(host, { data = {}, onTap = () => {}, onLoadi
 
   function computeHome() {
     const d0 = M.homeDirection(), dir = new THREE.Vector3(d0.x, d0.y, d0.z);
-    const e = BOARD_W / 2, top = M.KING_H;
+    const e = boardHalf, top = M.KING_H;
     const pts = [[-e, 0, -e], [e, 0, -e], [-e, 0, e], [e, 0, e], [-e, top, e], [e, top, e], [-4, top, -3.5], [4, top, -3.5]]
       .map(([x, y, z]) => new THREE.Vector3(x, y, z));
     const probe = camera.clone();
@@ -415,7 +446,7 @@ export async function createBoard3D(host, { data = {}, onTap = () => {}, onLoadi
         if (plain) m.material = wood;
         m.castShadow = true; m.receiveShadow = true;
       });
-      boardGroup.remove(procedural);
+      boardGroup.remove(slab.group);
       boardGroup.add(outer);
       dirty = true;
     } catch (e) { console.warn('Tahta modeli yüklenemedi, kodla çizilen tahta kalıyor:', cfg.model, e); }
@@ -524,7 +555,72 @@ function buildBoard(renderer) {
   mesh.position.y = -BOARD_H / 2;
   mesh.receiveShadow = true; mesh.castShadow = true;
   const grp = new THREE.Group(); grp.add(mesh);
-  return grp;
+  return { group: grp, half: BOARD_W / 2, height: BOARD_H, team: false };
+}
+
+/* ================= ekibin tahtası: çizimden üretilen doku, ince levha ================= */
+
+function loadTexture(url) {
+  return new THREE.TextureLoader().loadAsync(url);
+}
+
+// Üst yüz: ekibin çizimi (tools/tahta_doku.py ile düzleştirildi; üst kenar 8. sıra, sol kenar a sütunu).
+// "bump" dokusu: R = kabartma (lazer oymaları çukur), G = pürüzlülük (siyah kareler cilalı, akçaağaç saten).
+async function teamBoard(renderer, cfg) {
+  const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  const [map, surf] = await Promise.all([
+    loadTexture(cfg.texture),
+    cfg.bump ? loadTexture(cfg.bump).catch((e) => { console.warn('Tahta yüzey dokusu yüklenemedi:', cfg.bump, e); return null; }) : null,
+  ]);
+  map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = aniso;
+  const top = new THREE.MeshPhysicalMaterial({ map, roughness: surf ? 1 : 0.5, metalness: 0, color: 0xeeeeee });
+  if (surf) {
+    surf.colorSpace = THREE.NoColorSpace; surf.anisotropy = aniso;
+    Object.assign(top, { roughnessMap: surf, bumpMap: surf, bumpScale: 1.2 });
+  }
+  const edge = new THREE.MeshStandardMaterial({ map: edgeGrain(renderer), roughness: 0.62 });
+  const bottom = new THREE.MeshStandardMaterial({ color: 0x2a1c10, roughness: 0.9 });
+  // BoxGeometry yüz sırası: +x, -x, +y, -y, +z, -z. Üst yüzün UV'si: u = a→h (+X), v = 1 siyah tarafı (-Z): çizimle aynı yön.
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(8, TEAM_H, 8), [edge, edge, top, bottom, edge, edge]);
+  mesh.position.y = -TEAM_H / 2;
+  mesh.receiveShadow = true; mesh.castShadow = true;
+  const grp = new THREE.Group(); grp.add(mesh);
+  return { group: grp, half: 4, height: TEAM_H, team: true };
+}
+
+// Levhanın kenarı: açık renk ahşap, boyuna damar (çizimdeki gibi)
+function edgeGrain(renderer) {
+  const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 64;
+  grain(cv.getContext('2d'), 0, 0, 1024, 64, { base: '#a9794a', lines: ['#8a5e36', '#c4935f', '#97693f', '#b98955'], vertical: false, rnd: rng(1923), density: 2.2, wave: 0.4 });
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  return t;
+}
+
+// Tahtanın çevresinde zemine silik koordinatlar (siyah oynayan için okunur yönde)
+function floorLabels(renderer) {
+  const span = 10, px = 1024 / span;            // 10x10 birimlik alan, tahta ortada
+  const cv = document.createElement('canvas'); cv.width = cv.height = 1024;
+  const g = cv.getContext('2d');
+  const P = (u) => (u + span / 2) * px;
+  g.fillStyle = 'rgba(236,226,204,1)';
+  g.font = `${Math.round(px * 0.3)}px Marcellus, 'Times New Roman', serif`;
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  const label = (t, x, z) => { g.save(); g.translate(x, z); g.rotate(Math.PI); g.fillText(t, 0, 0); g.restore(); };
+  const out = 4.42;
+  for (let k = 0; k < 8; k++) {
+    const file = 'abcdefgh'[k], cx = P(k - 3.5);
+    label(file, cx, P(-out)); label(file, cx, P(out));
+    const rank = String(k + 1), cz = P(3.5 - k);
+    label(rank, P(-out), cz); label(rank, P(out), cz);
+  }
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(span, span), new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: 0.34, depthWrite: false }));
+  m.rotation.x = -Math.PI / 2;
+  return m;
 }
 
 let woodCache = null;
@@ -557,12 +653,12 @@ function glowTexture() {
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
-// Fare ile gelinen karenin ince çerçevesi
-function frameGeo() {
+// Karenin ince çerçevesi (dış ve iç yarı genişlik)
+function frameGeo(o = 0.5, i = 0.46) {
   const sh = new THREE.Shape();
-  sh.moveTo(-0.5, -0.5); sh.lineTo(0.5, -0.5); sh.lineTo(0.5, 0.5); sh.lineTo(-0.5, 0.5); sh.closePath();
+  sh.moveTo(-o, -o); sh.lineTo(o, -o); sh.lineTo(o, o); sh.lineTo(-o, o); sh.closePath();
   const hole = new THREE.Path();
-  hole.moveTo(-0.46, -0.46); hole.lineTo(-0.46, 0.46); hole.lineTo(0.46, 0.46); hole.lineTo(0.46, -0.46); hole.closePath();
+  hole.moveTo(-i, -i); hole.lineTo(-i, i); hole.lineTo(i, i); hole.lineTo(i, -i); hole.closePath();
   sh.holes.push(hole);
   return new THREE.ShapeGeometry(sh);
 }

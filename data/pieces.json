@@ -1,5 +1,5 @@
 {
-  "_not": "Ekipler kendi taşlarını buraya ekler. Oyunda oyuncu hep siyah taşlarla (ekiplerin modelleriyle) oynar; beyaz taraf klasik Staunton takımıdır. 'model' alanına models/ klasöründeki .glb veya .stl dosyasının yolu yazılır; boşsa siyah tarafta klasik taş abanoz renginde görünür. 'texture' ekibin gönderdiği görselin yoludur, modelin etrafına sarılır (boşsa 'paint' kullanılır). 'points' taşın puanıdır (şahta yok). 'short' oyun ekranındaki kartta görünen tek cümlelik hikâyedir. 'photos' atölye fotoğraflarıdır ({src, caption}); 'symbol' taşın altındaki semboldür ({src, caption}). 'paint': 'drips' (mazgallardan akan kırmızı, miktarı puana göre) ya da 'streaks' (üst kenardan aşağı inen kırmızı kalem izleri) yazılırsa 3B modele boya çizilir. 'topper': { 'height': 88.75 } modelin bu yüksekliğinin (model biriminde, mm) üstünü açık renk (fildişi) yapar; hilal, yıldız gibi tepelikler için. 'rotationY': taşın tahtada kaç derece döndürüleceği (ör. hilal oyuncuya dönük dursun diye 90). 'board' bölümü tahtada hangi rolde hangi taşın görüneceğini seçer. 'board3d' ekibin tahta modelini takar; 'model' boşsa kodla çizilen ahşap tahta kullanılır (README'ye bak).",
+  "_not": "Ekipler kendi taşlarını buraya ekler. Oyunda oyuncu hep siyah taşlarla (ekiplerin modelleriyle) oynar; beyaz taraf klasik Staunton takımıdır. 'model' alanına models/ klasöründeki .glb veya .stl dosyasının yolu yazılır; boşsa siyah tarafta klasik taş abanoz renginde görünür. 'texture' ekibin gönderdiği görselin yoludur, modelin etrafına sarılır (boşsa 'paint' kullanılır). 'points' taşın puanıdır (şahta yok). 'short' oyun ekranındaki kartta görünen tek cümlelik hikâyedir. 'photos' atölye fotoğraflarıdır ({src, caption}); 'symbol' taşın altındaki semboldür ({src, caption}). 'paint': 'drips' (mazgallardan akan kırmızı, miktarı puana göre) ya da 'streaks' (üst kenardan aşağı inen kırmızı kalem izleri) yazılırsa 3B modele boya çizilir. 'topper': { 'height': 88.75 } modelin bu yüksekliğinin (model biriminde, mm) üstünü açık renk (fildişi) yapar; hilal, yıldız gibi tepelikler için. 'rotationY': taşın tahtada kaç derece döndürüleceği (ör. hilal oyuncuya dönük dursun diye 90). 'board' bölümü tahtada hangi rolde hangi taşın görüneceğini seçer. 'board3d' tahtayı seçer: 'texture' ekibin tahta çiziminin üstten düzleştirilmiş hâli (tools/tahta_doku.py üretir), 'bump' oyma/cila yüzey dokusu; 'model' doluysa ekibin 3B tahta dosyası kullanılır; ikisi de boşsa ya da yüklenemezse kodla çizilen ahşap tahta kalır (README'ye bak).",
   "board": {
     "k": "sah",
     "q": "vezir",
@@ -9,6 +9,8 @@
     "p": "piyon"
   },
   "board3d": {
+    "texture": "assets/tahta/tahta-doku.jpg",
+    "bump": "assets/tahta/tahta-yuzey.jpg",
     "model": "",
     "squareSize": 50,
     "origin": [
