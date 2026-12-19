@@ -74,7 +74,7 @@
       "name": "Fil",
       "team": "Ekip adı",
       "points": 3,
-      "model": "",
+      "model": "models/fil.glb",
       "icon": "",
       "texture": "",
       "story": "Bu taşın hikâyesi ekip tarafından yazılacak.",

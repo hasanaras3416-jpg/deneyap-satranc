@@ -20,7 +20,8 @@ Deneyap ekiplerinin tasarladığı özel satranç taşları için küçük bir w
 | Vezir | `models/vezir.glb` | bekleniyor |
 | Piyon | `models/piyon.glb` | bekleniyor |
 | Kale (Hisarcık, Kale Süvarileri) | `models/kale.glb` | hazır, fotoğraflar `assets/kale/` |
-| Fil, At | bekleniyor | bekleniyor |
+| Fil | `models/fil.glb` | bekleniyor |
+| At | bekleniyor | bekleniyor |
 
 ## Yapı
 
