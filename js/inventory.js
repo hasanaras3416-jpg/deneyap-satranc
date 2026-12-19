@@ -13,6 +13,12 @@ const paras = (t = '') => String(t).split(/\n\s*\n/).map((x) => `<p>${esc(x.trim
 // "Ekip adı ..." şablondaki yer tutucu metin: ekibin adı henüz bilinmiyor demek
 const hasTeam = (p) => !!(p && p.team && p.team.trim() && !/^Ekip adı/i.test(p.team.trim()));
 const hasStory = (p) => !!(p && p.story && !/^Bu taşın hikâyesi ekip tarafından/.test(p.story.trim()));
+// Sembol: { src, caption, backdrop }. Şeffaf çizim (svg/png) ise kendisi arka plan olur;
+// fotoğraf (jpg) ise şeffaf hâli 'backdrop' alanından gelir.
+const symbolOf = (p) => (p && p.symbol ? (typeof p.symbol === 'string' ? { src: p.symbol } : p.symbol) : null);
+const isLineArt = (src = '') => /\.(svg|png)(\?|#|$)/i.test(src);
+const backdropOf = (sym) => (sym ? sym.backdrop || (isLineArt(sym.src) ? sym.src : '') : '');
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)');
 
 let renderer, scene, camera, controls, current;
 let ownMat = null, loadToken = 0, pieces = [], activeIndex = -1;
@@ -76,7 +82,7 @@ function setupViewer() {
 
   controls = new OrbitControls(camera, renderer.domElement);
   controls.target.set(0, 0.5, 0);
-  controls.enableDamping = true; controls.autoRotate = !matchMedia('(prefers-reduced-motion: reduce)').matches; controls.autoRotateSpeed = 1.2;
+  controls.enableDamping = true; controls.autoRotate = !REDUCED.matches; controls.autoRotateSpeed = 1.2;
   controls.minDistance = 1.2; controls.maxDistance = 6; controls.maxPolarAngle = Math.PI * 0.49;
   renderer.domElement.addEventListener('pointerdown', () => (controls.autoRotate = false));
 
@@ -91,12 +97,53 @@ function setupViewer() {
   });
 }
 
+/* ---- taşın arkasındaki dairede soluk sembol ----
+   İki katman sırayla kullanılır: yeni sembol biri belirirken öteki söner (çapraz geçiş).
+   Sembolü olmayan taşta Haliç zinciri halkası geri gelir. */
+let sigilSrc = null, sigilFront = 0;
+function setSigil(src) {
+  const host = document.getElementById('viewerSigil'), viewer = document.getElementById('viewer');
+  if (!host || src === sigilSrc) return;
+  sigilSrc = src;
+  const layers = host.querySelectorAll('.sigil-layer');
+  layers.forEach((l) => l.classList.remove('on'));
+  viewer.classList.toggle('has-sigil', !!src);
+  if (!src) return;
+  sigilFront = 1 - sigilFront;
+  const l = layers[sigilFront], url = `url("${src.replace(/"/g, '%22')}")`;
+  l.style.webkitMaskImage = url; l.style.maskImage = url;
+  // maske yüklenmeden belirmesin: önce görseli çöz, sonra aç.
+  // Dolu şekiller (hilal, yıldız) ince çizgili armalardan daha ağır görünür: sembolün
+  // kapladığı alana göre soluklaştır ki her taşın arka planı aynı ağırlıkta dursun.
+  const img = new Image();
+  const show = () => {
+    if (sigilSrc !== src) return;
+    const cov = inkCoverage(img);
+    l.style.setProperty('--sigil-op', cov ? Math.min(0.14, Math.max(0.06, 0.018 / cov)).toFixed(3) : '');
+    l.classList.add('on');
+  };
+  img.onload = show;
+  img.onerror = () => { if (sigilSrc === src) viewer.classList.remove('has-sigil'); }; // yüklenemezse zincir halkası kalsın
+  img.src = src;
+}
+function inkCoverage(img) {
+  try {
+    const S = 64, c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true });
+    const w = img.naturalWidth || S, h = img.naturalHeight || S, r = Math.min(S / w, S / h);
+    c.width = c.height = S;
+    x.drawImage(img, (S - w * r) / 2, (S - h * r) / 2, w * r, h * r);
+    const d = x.getImageData(0, 0, S, S).data;
+    let a = 0; for (let i = 3; i < d.length; i += 4) a += d[i];
+    return a / 255 / (S * S) || 0;
+  } catch { return 0; } // okunamadıysa CSS'teki varsayılan soluklukta kalır
+}
+
 /* ---- sergi metni: ad, ekip, puan, hikâye, atölye fotoğrafları, sembol ---- */
 function exhibitHTML(p) {
   const team = hasTeam(p), story = hasStory(p);
   const pts = typeof p.points === 'number' ? p.points : null;
   const photos = Array.isArray(p.photos) ? p.photos.filter((x) => x && x.src) : [];
-  const sym = p.symbol && (typeof p.symbol === 'string' ? { src: p.symbol } : p.symbol);
+  const sym = symbolOf(p);
   const motto = p.motto && (typeof p.motto === 'string' ? { text: p.motto } : p.motto);
   return `
     <header class="ex-head">
@@ -126,7 +173,7 @@ function exhibitHTML(p) {
     </section>` : ''}
     ${sym && sym.src ? `
     <section class="ex-symbol">
-      <button type="button" class="symbol-btn" aria-label="Sembolü büyüt"><img class="symbol-img" src="${esc(sym.src)}" alt="${esc(p.name)} taşının sembolü" loading="lazy" decoding="async"></button>
+      <button type="button" class="symbol-btn" aria-label="Sembolü büyüt"><img class="symbol-img${isLineArt(sym.src) ? ' line' : ''}" src="${esc(sym.src)}" alt="${esc(p.name)} taşının sembolü" loading="lazy" decoding="async"></button>
       <div><h2>Taşın altındaki sembol</h2>${sym.caption ? `<p>${esc(sym.caption)}</p>` : ''}</div>
     </section>` : ''}`;
 }
@@ -145,9 +192,10 @@ async function select(i, fromUser) {
   text.querySelectorAll('.thumb').forEach((b) => (b.onclick = () => openLightbox(photos, +b.dataset.k)));
   const symBtn = text.querySelector('.symbol-btn');
   if (symBtn) {
-    const sym = typeof p.symbol === 'string' ? { src: p.symbol } : p.symbol;
+    const sym = symbolOf(p);
     symBtn.onclick = () => openLightbox([{ ...sym, symbol: true }], 0);
   }
+  setSigil(backdropOf(symbolOf(p)));
   if (fromUser && location.hash.startsWith('#envanter')) history.replaceState(null, '', `#envanter/${encodeURIComponent(p.id)}`);
 
   const badge = document.getElementById('viewerBadge');
@@ -185,7 +233,7 @@ async function select(i, fromUser) {
   if (ownMat) { if (ownMat.map) ownMat.map.dispose(); ownMat.dispose(); }
   ownMat = own;
   current = obj; scene.add(obj);
-  controls.autoRotate = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  controls.autoRotate = !REDUCED.matches;
 }
 
 /* ---- basit fotoğraf büyüteci ---- */
@@ -215,6 +263,7 @@ function showLightbox(k) {
   const it = lbList[lbIndex], img = document.getElementById('lbImg');
   img.src = it.src; img.alt = it.caption || '';
   img.classList.toggle('symbol-img', !!it.symbol);
+  img.classList.toggle('line', !!it.symbol && isLineArt(it.src));
   document.getElementById('lbCap').textContent = it.caption || '';
 }
 

@@ -4,7 +4,7 @@ Deneyap ekiplerinin tasarladığı özel satranç taşları için küçük bir w
 
 - **Oyun:** Simsiyah zeminde, stüdyo ışığında ekibin tasarladığı 3B tahta (akçaağaç karelerde lazer oymaları, siyah karelerde kan lekeleri; tahtada koordinat olmadığı için a–h / 1–8 tahtanın çevresinde zemine silik yazılır). Fareyle ya da parmakla tahtanın etrafında dönülür, kaydırarak/iki parmakla yakınlaşılır, **Açıyı sıfırla** düğmesi kamerayı siyahın arkasına geri getirir. Sen hep **siyah** taraftasın ve ekiplerin tasarladığı taşlarla oynarsın; **beyaz** taraf klasik Staunton takımıdır ve onu yapay zekâ yönetir (Kolay, Orta, Zor). Oyunun ilk hamlesini her zaman yapay zekâ yapar. Taşa dokununca seçilir (hafifçe kalkar), gidebileceği kareler işaretlenir, gideceği kareye dokununca taş kare kare yürür (at her karede havalanır, alınan taş tahtaya gömülerek kaybolur, rokta önce şah sonra kale yürür). Yanda taş kartı (ad, ekip, puan, kısa hikâye, nasıl gider), **Öğren** anahtarı, puan dengesi, hamle listesi, **Geri al** (son hamleni ve yapay zekânın cevabını birlikte geri alır) ve **Yeni oyun** var.
   - Tarayıcı WebGL açamazsa site kendiliğinden eski kuş bakışı 2B tahtaya geçer; oyun aynı çalışır.
-- **Taş envanteri:** Ekiplerin siyah taşları için müze vitrini: döndürülebilir 3B model (boyasıyla), ad, ekip, puan, hikâye, tasarım gerekçesi, hareket, "Atölyeden" fotoğrafları (tıklayınca büyür) ve taşın altındaki sembol. Doğrudan bağlantı: `#envanter/kale`.
+- **Taş envanteri:** Ekiplerin siyah taşları için müze vitrini: döndürülebilir 3B model (boyasıyla), ad, ekip, puan, hikâye, tasarım gerekçesi, hareket, "Atölyeden" fotoğrafları (tıklayınca büyür) ve taşın altındaki sembol; sembol 3B taşın arkasındaki dairede soluk bir arka plan olarak da durur. Doğrudan bağlantı: `#envanter/kale`.
 
 ## Taş durumu
 
@@ -39,6 +39,8 @@ Deneyap ekiplerinin tasarladığı özel satranç taşları için küçük bir w
 | `tools/step2glb.py` | STEP → GLB dönüştürücü |
 | `tools/tahta_doku.py` | Ekibin tahta görselinden üstten bakış dokusu üretir |
 | `assets/tahta/` | Tahtanın üst yüz dokusu ve oyma/cila yüzey dokusu |
+| `tools/semboller.py` | Tahtadaki taş sembollerini şeffaf SVG çizimlere çevirir |
+| `assets/semboller/` | Her taşın sembolü (şeffaf SVG, siyah dolgu; renk CSS'ten gelir) |
 
 ## Yerelde çalıştırma
 
@@ -56,7 +58,10 @@ Sonra tarayıcıda `http://localhost:8000` aç. (Dosyayı çift tıklayarak açm
    - `short`: oyun ekranındaki taş kartında görünen tek cümlelik hikâye. Boşsa kartta hikâye satırı çıkmaz.
    - `photos`: atölye fotoğrafları, envanterde "Atölyeden" şeridinde görünür. Boşsa şerit gizlenir.
      `"photos": [{ "src": "assets/at/at-final.jpg", "caption": "Bitmiş at." }]`
-   - `symbol`: takımdaki her taşın altındaki sembol. `{ "src": "assets/at/at-sembol.jpg", "caption": "Sembolün anlamı." }`. Beyaz zemin üstüne siyah çizim olmalı; site renkleri tersine çevirip siyah zeminde fildişi çizgi olarak gösterir.
+   - `symbol`: tahtada taşın altındaki karede duran sembol. `{ "src": "assets/semboller/at.svg", "caption": "Sembolün anlamı." }`
+     - Sergide "Taşın altındaki sembol" bölümünde büyütülerek görünür; envanterde de 3B taşın arkasındaki dairede soluk bir arka plan olur (taş değişince yavaşça belirir, hareket azaltma ayarı açıksa geçişsiz). Sembolü olmayan taşta arkada Haliç zinciri halkası görünür.
+     - En iyisi şeffaf zeminde siyah çizim: `.svg` ya da şeffaf `.png`, `assets/semboller/` klasörüne. Renk dosyada değil sitede verilir (fildişi), dolu şekiller (hilal, yıldız) ince çizgili armalardan daha soluk gösterilir ki hepsi aynı ağırlıkta dursun.
+     - Sembol beyaz zemin üstüne siyah çizim bir fotoğrafsa (`.jpg`) sergide renkleri ters çevrilerek gösterilir; arka plan için şeffaf hâlini `backdrop` alanına yaz. Kale böyle: `{ "src": "assets/kale/kale-sembol.jpg", "backdrop": "assets/semboller/kale.svg", "caption": "..." }`.
    - `motto` (isteğe bağlı): ekibin sloganı, örn. Göktürk yazısıyla. `{ "text": "...", "caption": "Takımın sloganı, Göktürk yazısıyla" }`
    - `paint` (isteğe bağlı): 3B modele kodla boya çizer, resim dosyası gerekmez. `texture` varsa `paint` kullanılmaz.
      - `"drips"`: mazgallardan aşağı akan bayrak kırmızısı (Kale). Kırmızının miktarı `points` ile artar. Kat yükseklikleri Kale modeline göre ayarlı.
@@ -93,6 +98,27 @@ python tools/tahta_doku.py tahta-genel.jpg --sira7 tahta-7-sira-yakin.jpg --out 
 - İlk görsel tahtanın tamamı, **beyazın tarafından** perspektifle (a1 solda önde). Araç kenarları bulur, sonra 49 iç kare köşesini ölçüp görüntüyü düzleştirir ve her ızgara çizgisinin sapmasını yazar (kare 256 px; 2 px altı iyi).
 - `--sira7` isteğe bağlı: 7. sıranın siyahın tarafından çekilmiş net yakın görüntüsü. Varsa o sıra bununla değiştirilir (renkleri eşitlenir, kan lekeleri genel görselden korunur).
 - `--izgara` ile çıkan önizlemede yeşil çizgiler kare sınırlarına oturmalı.
+
+### Taş sembolleri
+
+Ekip her siyah taşın altındaki kareye o taşı simgeleyen bir sembol oydu. `assets/semboller/` içindeki çizimler tahta görselinden çıkarıldı:
+
+| Taş | Kare | Sembol |
+| --- | --- | --- |
+| Şah | e8 | hilal |
+| Vezir | d8 | yıldız |
+| Kale | a8, h8 | arma (ekibin net çiziminden, `kale-sembol.jpg`) |
+| Fil | c8 | kılıçlı figür (f8'deki dolgulu figür çok bulanık olduğu için alınmadı) |
+| At | g8 (b8 de at nalı) | at nalı |
+| Piyon | 7. sıra | yıllarla işaretli haritalardan ortadaki büyük "1923" Türkiye haritası |
+
+8. sıra siyah oyuncuya dönük çizildiği için semboller 180° çevrilir. Tahta görseli değişirse yeniden üret:
+
+```
+python tools/semboller.py --doku assets/tahta/tahta-doku.jpg --sira7 tahta-7-sira-yakin.jpg --kale assets/kale/kale-sembol.jpg --out assets/semboller
+```
+
+Hilal iki çembere, yıldız 10 köşeli çokgene oturtulur; diğerleri kenarları yumuşatılarak çizilir. Dokuda 8. sıra düşük çözünürlüklü olduğu için at nalı ve Fil'in figürü gravür gibi pürüzlü kalır; ekip sembolün net çizimini gönderirse `src` alanına o yazılır.
 
 ## Ekibin tahta modelini takma
 

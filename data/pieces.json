@@ -1,5 +1,5 @@
 {
-  "_not": "Ekipler kendi taşlarını buraya ekler. Oyunda oyuncu hep siyah taşlarla (ekiplerin modelleriyle) oynar; beyaz taraf klasik Staunton takımıdır. 'model' alanına models/ klasöründeki .glb veya .stl dosyasının yolu yazılır; boşsa siyah tarafta klasik taş abanoz renginde görünür. 'texture' ekibin gönderdiği görselin yoludur, modelin etrafına sarılır (boşsa 'paint' kullanılır). 'points' taşın puanıdır (şahta yok). 'short' oyun ekranındaki kartta görünen tek cümlelik hikâyedir. 'photos' atölye fotoğraflarıdır ({src, caption}); 'symbol' taşın altındaki semboldür ({src, caption}). 'paint': 'drips' (mazgallardan akan kırmızı, miktarı puana göre) ya da 'streaks' (üst kenardan aşağı inen kırmızı kalem izleri) yazılırsa 3B modele boya çizilir. 'topper': { 'height': 88.75 } modelin bu yüksekliğinin (model biriminde, mm) üstünü açık renk (fildişi) yapar; hilal, yıldız gibi tepelikler için. 'rotationY': taşın tahtada kaç derece döndürüleceği (ör. hilal oyuncuya dönük dursun diye 90). 'board' bölümü tahtada hangi rolde hangi taşın görüneceğini seçer. 'board3d' tahtayı seçer: 'texture' ekibin tahta çiziminin üstten düzleştirilmiş hâli (tools/tahta_doku.py üretir), 'bump' oyma/cila yüzey dokusu; 'model' doluysa ekibin 3B tahta dosyası kullanılır; ikisi de boşsa ya da yüklenemezse kodla çizilen ahşap tahta kalır (README'ye bak).",
+  "_not": "Ekipler kendi taşlarını buraya ekler. Oyunda oyuncu hep siyah taşlarla (ekiplerin modelleriyle) oynar; beyaz taraf klasik Staunton takımıdır. 'model' alanına models/ klasöründeki .glb veya .stl dosyasının yolu yazılır; boşsa siyah tarafta klasik taş abanoz renginde görünür. 'texture' ekibin gönderdiği görselin yoludur, modelin etrafına sarılır (boşsa 'paint' kullanılır). 'points' taşın puanıdır (şahta yok). 'short' oyun ekranındaki kartta görünen tek cümlelik hikâyedir. 'photos' atölye fotoğraflarıdır ({src, caption}); 'symbol' tahtada taşın altındaki karede duran semboldür ({src, caption, backdrop}); sergide büyütülür, envanterde 3B taşın arkasındaki dairede soluk bir arka plan olur. Arka plan için şeffaf bir çizim gerekir (assets/semboller/ içindeki .svg ya da şeffaf .png): 'src' öyleyse o kullanılır, değilse (ör. fotoğraf .jpg) şeffaf hâli 'backdrop' alanına yazılır, Kale'deki gibi. 'paint': 'drips' (mazgallardan akan kırmızı, miktarı puana göre) ya da 'streaks' (üst kenardan aşağı inen kırmızı kalem izleri) yazılırsa 3B modele boya çizilir. 'topper': { 'height': 88.75 } modelin bu yüksekliğinin (model biriminde, mm) üstünü açık renk (fildişi) yapar; hilal, yıldız gibi tepelikler için. 'rotationY': taşın tahtada kaç derece döndürüleceği (ör. hilal oyuncuya dönük dursun diye 90). 'board' bölümü tahtada hangi rolde hangi taşın görüneceğini seçer. 'board3d' tahtayı seçer: 'texture' ekibin tahta çiziminin üstten düzleştirilmiş hâli (tools/tahta_doku.py üretir), 'bump' oyma/cila yüzey dokusu; 'model' doluysa ekibin 3B tahta dosyası kullanılır; ikisi de boşsa ya da yüklenemezse kodla çizilen ahşap tahta kalır (README'ye bak).",
   "board": {
     "k": "sah",
     "q": "vezir",
@@ -52,7 +52,11 @@
           "src": "assets/sah/sah-teknik-cizim.jpg",
           "caption": "Şah'ın Fusion 360'ta hazırlanan teknik çizimi."
         }
-      ]
+      ],
+      "symbol": {
+        "src": "assets/semboller/sah.svg",
+        "caption": "Şah'ın karesindeki hilal. Vezir'in yıldızıyla birlikte bayraktaki ay yıldızı tamamlıyor."
+      }
     },
     {
       "id": "vezir",
@@ -84,7 +88,11 @@
           "src": "assets/vezir/vezir-teknik-cizim.jpg",
           "caption": "Vezir'in Fusion 360'ta hazırlanan teknik çizimi."
         }
-      ]
+      ],
+      "symbol": {
+        "src": "assets/semboller/vezir.svg",
+        "caption": "Vezir'in karesindeki yıldız. Şah'ın hilaliyle birlikte bayraktaki ay yıldızı oluşturuyor."
+      }
     },
     {
       "id": "kale",
@@ -116,7 +124,8 @@
       ],
       "symbol": {
         "src": "assets/kale/kale-sembol.jpg",
-        "caption": "Takımdaki her taşın altında bir sembol var. Kalenin sembolünde savunmayı anlatan geleneksel kalkan motifi, İstanbul'un fethinde Haliç'e gerilen zincir ve ortada Türk Devletleri Teşkilatı'nın logosu bir araya geliyor."
+        "caption": "Takımdaki her taşın altında bir sembol var. Kalenin sembolünde savunmayı anlatan geleneksel kalkan motifi, İstanbul'un fethinde Haliç'e gerilen zincir ve ortada Türk Devletleri Teşkilatı'nın logosu bir araya geliyor.",
+        "backdrop": "assets/semboller/kale.svg"
       }
     },
     {
@@ -130,7 +139,11 @@
       "texture": "",
       "story": "Bu taşın hikâyesi ekip tarafından yazılacak.",
       "why": "Neden bu şekil seçildi?",
-      "moves": "Çaprazda istediği kadar kare gider."
+      "moves": "Çaprazda istediği kadar kare gider.",
+      "symbol": {
+        "src": "assets/semboller/fil.svg",
+        "caption": "Fil'in karesindeki kılıçlı figür."
+      }
     },
     {
       "id": "at",
@@ -143,7 +156,11 @@
       "texture": "",
       "story": "Bu taşın hikâyesi ekip tarafından yazılacak.",
       "why": "Neden bu şekil seçildi?",
-      "moves": "L şeklinde gider, taşların üstünden atlar."
+      "moves": "L şeklinde gider, taşların üstünden atlar.",
+      "symbol": {
+        "src": "assets/semboller/at.svg",
+        "caption": "At'ın karesindeki at nalı."
+      }
     },
     {
       "id": "piyon",
@@ -156,7 +173,11 @@
       "texture": "",
       "story": "Bu taşın hikâyesi ekip tarafından yazılacak.",
       "why": "Neden bu şekil seçildi?",
-      "moves": "İleri bir kare, ilk hamlede iki kare gider. Çapraz alır."
+      "moves": "İleri bir kare, ilk hamlede iki kare gider. Çapraz alır.",
+      "symbol": {
+        "src": "assets/semboller/piyon.svg",
+        "caption": "Piyonların sırasında yıllarla işaretli haritalar var; ortadaki büyük Türkiye haritasında 1923 yazıyor."
+      }
     }
   ]
 }
