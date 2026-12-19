@@ -2,36 +2,38 @@
 
 Deneyap ekiplerinin tasarladığı özel satranç taşları için küçük bir web sitesi. GitHub Pages'te çalışır, sunucu ya da ücretli servis gerektirmez.
 
-- **Oyun:** Kuş bakışı tahta, yapay zekâya karşı oyun (Kolay, Orta, Zor). Bir taşa dokununca yanda taş kartı açılır: adı, ekibi, puanı, kısa hikâyesi ve nasıl gittiği. **Öğren** anahtarı açıkken gidilebilecek kareler ve hareket açıklaması hep görünür, yapay zekânın hangi taşı oynadığı da kartta anlatılır. Oyuncu adlarının yanında ele geçirilen taşlar ve puan farkı (+3 gibi) görünür.
-- **Taş Envanteri:** Her taş için müze vitrini: döndürülebilir 3B model, ad, ekip, puan, hikâye, tasarım gerekçesi, hareket, "Atölyeden" fotoğrafları (tıklayınca büyür) ve taşın altındaki sembol. Doğrudan bağlantı: `#envanter/kale`.
-
-## Hedef (son hâl)
-
-- Ana ekrandaki tahta çok gerçekçi olacak ve 3B olarak etrafında döndürülebilecek.
-- Simsiyah bir arka plan üstünde gerçek bir satranç havası verecek.
-- Taşlar da aynı gerçekçilikte olacak (ekiplerin STEP modelleri, gerçekçi malzeme ve ışık).
-- Şu anki kuş bakışı 2B tahta ilk taslak. Oyun kuralları ve yapay zekâ aynen kalacak, sadece görünüm 3B sahneye taşınacak.
+- **Oyun:** Simsiyah zeminde, stüdyo ışığında gerçekçi bir 3B ahşap tahta. Fareyle ya da parmakla tahtanın etrafında dönülür, kaydırarak/iki parmakla yakınlaşılır, **Açıyı sıfırla** düğmesi kamerayı siyahın arkasına geri getirir. Sen hep **siyah** taraftasın ve ekiplerin tasarladığı taşlarla oynarsın; **beyaz** taraf klasik Staunton takımıdır ve onu yapay zekâ yönetir (Kolay, Orta, Zor). Oyunun ilk hamlesini her zaman yapay zekâ yapar. Taşa dokununca seçilir (hafifçe kalkar), gidebileceği kareler işaretlenir, gideceği kareye dokununca taş kare kare yürür (at her karede havalanır, alınan taş tahtaya gömülerek kaybolur, rokta önce şah sonra kale yürür). Yanda taş kartı (ad, ekip, puan, kısa hikâye, nasıl gider), **Öğren** anahtarı, puan dengesi, hamle listesi, **Geri al** (son hamleni ve yapay zekânın cevabını birlikte geri alır) ve **Yeni oyun** var.
+  - Tarayıcı WebGL açamazsa site kendiliğinden eski kuş bakışı 2B tahtaya geçer; oyun aynı çalışır.
+- **Taş envanteri:** Ekiplerin siyah taşları için müze vitrini: döndürülebilir 3B model (boyasıyla), ad, ekip, puan, hikâye, tasarım gerekçesi, hareket, "Atölyeden" fotoğrafları (tıklayınca büyür) ve taşın altındaki sembol. Doğrudan bağlantı: `#envanter/kale`.
 
 ## Taş durumu
 
 | Taş | Model | Hikâye |
 | --- | --- | --- |
-| Şah | `models/sah.glb` | bekleniyor |
-| Vezir | `models/vezir.glb` | bekleniyor |
-| Piyon | `models/piyon.glb` | bekleniyor |
+| Şah | `models/sah.glb` (hilal tepelik, kan izleri) | hazır, ekip adı bekleniyor; fotoğraflar `assets/sah/` |
+| Vezir | `models/vezir.glb` (yıldız tepelik, kan izleri) | hazır, ekip adı bekleniyor; fotoğraflar `assets/sah/`, `assets/vezir/` |
 | Kale (Hisarcık, Kale Süvarileri) | `models/kale.glb` | hazır, fotoğraflar `assets/kale/` |
-| Fil | `models/fil.glb` | bekleniyor |
-| At | bekleniyor | bekleniyor |
+| Fil | `models/fil.glb` (çapraz kılıçlar) | bekleniyor |
+| Piyon | `models/piyon.glb` | bekleniyor |
+| At | bekleniyor (o zamana kadar siyah tarafta klasik at abanoz renginde) | bekleniyor |
+| Tahta | bekleniyor (o zamana kadar kodla çizilen ceviz/akçaağaç tahta) | |
 
 ## Yapı
 
 | Dosya | Görev |
 | --- | --- |
 | `index.html`, `css/style.css` | Arayüz, menü ve iki sekme |
+| `js/app.js` | Oyunun yönetimi: sıra, taş kartı, puan dengesi, geri al, yapay zekâ |
+| `js/board3d.js` | 3B oyun tahtası (three.js): sahne, ışık, tahta, taşlar, dokunma, kare kare hareket |
+| `js/board2d.js` | WebGL yoksa kullanılan 2B yedek tahta |
+| `js/board-math.js` | Kare ↔ 3B koordinat, taş boy oranları, adım eğrileri (saf hesap) |
+| `js/staunton.js` | Beyaz taraftaki klasik Staunton taşlarını kodla kurar |
+| `js/paint.js` | Malzemeler, ekip modellerini yükleme, boya dokuları (damla, kan izi, tepelik) |
+| `js/turns.js` | Sıra kuralları: oyuncu siyah, geri al kaç hamle |
 | `js/engine.js` | Satranç kuralları ve yapay zekâ (minimax + alfa-beta). Bağımlılıksız. |
 | `js/motion.js` | Hamle animasyonunun planı: taş hangi karelerden geçerek, ne hızla yürür |
 | `js/ai-worker.js` | Yapay zekâyı ayrı iş parçacığında çalıştırır, sayfa donmaz |
-| `js/inventory.js` | three.js ile 3B görüntüleyici. Model yoksa yer tutucu taş çizer |
+| `js/inventory.js` | Envanterin 3B görüntüleyicisi. Model yoksa klasik taşı gösterir |
 | `data/pieces.json` | Taşların adları, ekipleri, hikâyeleri, model yolları ve özel kuralları |
 | `models/` | Taşların `.glb` / `.stl` dosyaları |
 | `tools/step2glb.py` | STEP → GLB dönüştürücü |
@@ -54,14 +56,36 @@ Sonra tarayıcıda `http://localhost:8000` aç. (Dosyayı çift tıklayarak açm
      `"photos": [{ "src": "assets/at/at-final.jpg", "caption": "Bitmiş at." }]`
    - `symbol`: takımdaki her taşın altındaki sembol. `{ "src": "assets/at/at-sembol.jpg", "caption": "Sembolün anlamı." }`. Beyaz zemin üstüne siyah çizim olmalı; site renkleri tersine çevirip siyah zeminde fildişi çizgi olarak gösterir.
    - `motto` (isteğe bağlı): ekibin sloganı, örn. Göktürk yazısıyla. `{ "text": "...", "caption": "Takımın sloganı, Göktürk yazısıyla" }`
-   - `paint` (isteğe bağlı): `"drips"` yazılırsa 3B modele, mazgallardan aşağı akan bayrak kırmızısı çizilir (resim dosyası gerekmez). Kırmızının miktarı `points` ile artar. Şimdilik kat yükseklikleri Kale modeline göre ayarlı. `texture` varsa `paint` kullanılmaz.
+   - `paint` (isteğe bağlı): 3B modele kodla boya çizer, resim dosyası gerekmez. `texture` varsa `paint` kullanılmaz.
+     - `"drips"`: mazgallardan aşağı akan bayrak kırmızısı (Kale). Kırmızının miktarı `points` ile artar. Kat yükseklikleri Kale modeline göre ayarlı.
+     - `"streaks"`: gövdenin üst kenarından aşağı inen, kırmızı kalemle çizilmiş gibi kan izleri; üst kenarda ve tabanda kırmızı halka (Şah, Vezir).
+   - `topper` (isteğe bağlı): tepeliği açık renk (fildişi) yapar. `{ "height": 88.75 }`: modelin bu yüksekliğinin (model biriminde, genelde mm, Fusion'daki ölçü) üstü açık renk olur. Şah'ta 88,75, Vezir'de 98,0 (gövdenin bittiği yer).
+   - `rotationY` (isteğe bağlı): taş tahtada kaç derece dönük dursun. Şah'ta 90: hilal oyuncuya bakar, Vezir'in yıldızıyla yan yana ay yıldız görünür.
+   - Taşın boyu kendiliğinden ayarlanır: model ölçülür ve gerçek bir takımdaki oranlara göre ölçeklenir (şah 1, vezir 0,92, fil 0,8, at 0,72, kale 0,68, piyon 0,58).
    - Fotoğrafları `assets/<taş-id>/` klasörüne koy. Telefon fotoğraflarını 1400 px uzun kenara küçültmek sayfayı hızlı tutar.
-3. İstersen `icon` alanına tahtada görünecek üstten görünüm PNG/SVG yolunu yaz. Boşsa klasik glif kullanılır.
+3. İstersen `icon` alanına küçük simge (kart, puan dengesi, 2B yedek tahta) için PNG/SVG yolunu yaz. Boşsa klasik glif kullanılır.
 4. İstersen `texture` alanına ekibin gönderdiği taş görselinin yolunu yaz (örn. `"texture": "assets/at-doku.webp"`). Görsel 3B modelin etrafına deri gibi sarılır. Boşsa taş cilalı fildişi / abanoz yüzeyle görünür.
    - Biçim: `.png`, `.jpg` veya `.webp`. Dosyayı `assets/` klasörüne koy.
    - Sarma şekli: görsel taşın dikey ekseni etrafında silindir gibi sarılır. Görselin **soldan sağa** genişliği taşın çevresine (360°), **yukarıdan aşağı** yüksekliği taşın tepesinden tabanına karşılık gelir. Sol ve sağ kenar arkada birleşir, bu yüzden kenarlar birbirine uyumlu olursa dikiş görünmez.
    - Oran taşa göre değişir (görsel = taşın çevresi × boyu): uzun taşlarda (Şah, Vezir) yaklaşık kare (1:1), kısa taşlarda (Piyon, Kale) yaklaşık 2:1 yatay. Genişlik 2048 px'i geçmesin.
-   - Envanterdeki **Beyaz / Siyah** seçicisi dokuyu da etkiler: beyazda görsel olduğu gibi, siyahta koyulaşmış görünür.
+   - Taşlar siyah tarafta olduğu için görsel biraz koyulaşmış görünür.
+
+## Ekibin tahta modelini takma
+
+Tahta modeli gelene kadar site tahtayı kodla çizer (ceviz çerçeve, akçaağaç/ceviz kareler, kemik fitil, koordinatlar). Model gelince:
+
+1. STEP'i GLB'ye çevir: `python tools/step2glb.py tahta.step models/tahta.glb` ve dosyayı `models/` klasörüne koy.
+2. `data/pieces.json` içindeki `board3d` bölümünü doldur:
+
+```json
+"board3d": { "model": "models/tahta.glb", "squareSize": 50, "origin": [0, 12, 0], "rotationY": 0 }
+```
+
+- `squareSize`: bir karenin kenarı, model biriminde (mm). Site modeli bununla ölçekler.
+- `origin`: oyun yüzeyinin **ortasının** model içindeki koordinatı `[x, y, z]` (y = karelerin üst yüzeyi). Bu nokta sahnenin merkezine oturur.
+- `rotationY`: gerekirse derece cinsinden döndürme. Doğru yön: dosyalar (a→h) +X yönünde, sıralar (1→8) −Z yönünde artar; a1 köşesi −X, +Z tarafında.
+- Modelde malzeme yoksa (STEP'ten gelen) cilalı ceviz yüzey verilir; GLB kendi malzemeleriyle gelirse onlar kullanılır.
+- `model` boş ya da dosya yüklenemezse kodla çizilen tahta kalır. Kareler, ipucu işaretleri ve dokunma alanı her durumda sitenin kendi ızgarasına göre çalışır, bu yüzden `squareSize` ve `origin` doğru olmalı.
 
 ## Özel hareket kuralları
 

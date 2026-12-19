@@ -1,5 +1,5 @@
 {
-  "_not": "Ekipler kendi taşlarını buraya ekler. 'model' alanına models/ klasöründeki .glb veya .stl dosyasının yolu yazılır; boşsa sitede yer tutucu model görünür. 'texture' alanına ekibin gönderdiği görselin (.png/.jpg/.webp) yolu yazılırsa 3B modelin etrafına deri gibi sarılır; boşsa düz fildişi/abanoz yüzey kullanılır. 'points' taşın puanıdır (şahta yok). 'short' oyun ekranındaki kartta görünen tek cümlelik hikâyedir. 'photos' atölye fotoğraflarıdır ({src, caption}); 'symbol' taşın altındaki semboldür ({src, caption}). 'paint': 'drips' yazılırsa 3B modele mazgallardan akan kırmızı boya çizilir; kırmızının miktarı puana göre artar. 'board' bölümü tahtada hangi rolde hangi taşın görüneceğini seçer.",
+  "_not": "Ekipler kendi taşlarını buraya ekler. Oyunda oyuncu hep siyah taşlarla (ekiplerin modelleriyle) oynar; beyaz taraf klasik Staunton takımıdır. 'model' alanına models/ klasöründeki .glb veya .stl dosyasının yolu yazılır; boşsa siyah tarafta klasik taş abanoz renginde görünür. 'texture' ekibin gönderdiği görselin yoludur, modelin etrafına sarılır (boşsa 'paint' kullanılır). 'points' taşın puanıdır (şahta yok). 'short' oyun ekranındaki kartta görünen tek cümlelik hikâyedir. 'photos' atölye fotoğraflarıdır ({src, caption}); 'symbol' taşın altındaki semboldür ({src, caption}). 'paint': 'drips' (mazgallardan akan kırmızı, miktarı puana göre) ya da 'streaks' (üst kenardan aşağı inen kırmızı kalem izleri) yazılırsa 3B modele boya çizilir. 'topper': { 'height': 88.75 } modelin bu yüksekliğinin (model biriminde, mm) üstünü açık renk (fildişi) yapar; hilal, yıldız gibi tepelikler için. 'rotationY': taşın tahtada kaç derece döndürüleceği (ör. hilal oyuncuya dönük dursun diye 90). 'board' bölümü tahtada hangi rolde hangi taşın görüneceğini seçer. 'board3d' ekibin tahta modelini takar; 'model' boşsa kodla çizilen ahşap tahta kullanılır (README'ye bak).",
   "board": {
     "k": "sah",
     "q": "vezir",
@@ -8,32 +8,81 @@
     "n": "at",
     "p": "piyon"
   },
+  "board3d": {
+    "model": "",
+    "squareSize": 50,
+    "origin": [
+      0,
+      0,
+      0
+    ],
+    "rotationY": 0
+  },
   "customRules": {},
   "pieces": [
     {
       "id": "sah",
       "role": "k",
       "name": "Şah",
-      "team": "Ekip adı",
+      "team": "Ekip adı bekleniyor",
+      "short": "Tepesinde hilal var; Vezir'in yıldızıyla yan yana gelince bayraktaki ay yıldız oluşuyor.",
       "model": "models/sah.glb",
       "icon": "",
       "texture": "",
-      "story": "Bu taşın hikâyesi ekip tarafından yazılacak. Taşın neyi temsil ettiğini ve nereden ilham alındığını 2-3 cümleyle anlatın.",
-      "why": "Neden bu şekil seçildi? Form, oran ve detayların neyi anlattığını yazın.",
-      "moves": "Her yöne bir kare gider. Rok yapabilir."
+      "paint": "streaks",
+      "topper": {
+        "height": 88.75
+      },
+      "rotationY": 90,
+      "story": "Klasik satranç takımlarında şahın tepesinde dini bir sembol olan haç bulunur. Biz bunun yerine kendi kültürümüzden bir sembol istedik ve Şah'ın tepesine hilal koyduk. Vezir'in tepesinde de yıldız var; iki taş yan yana durunca bayrağımızdaki ay yıldız ortaya çıkıyor.\n\nSiyah gövdenin üstüne kırmızı kalemle kan izleri çizdik, hilali açık renkte bıraktık. Kırmızı, ay yıldızla birlikte bayrağın kırmızısını hatırlatıyor.",
+      "why": "Gövde, ortası daralan bir kum saati formunda. 17,9 mm'lik ince bel taşı kavramayı kolaylaştırıyor, 29,8 mm'lik geniş taban devrilmesini zorlaştırıyor, gövdedeki yivler de klasik bir görünüm veriyor. Taşın boyu 109,3 mm.\n\nÖnce kâğıt kalemle eskizler çizip ekipçe tartıştık, sonra Fusion 360'ta 3B modelini ve teknik çizimini hazırladık. Ahşap bir silindiri mini torna tezgâhında biçimlendirip zımparaladık; hilali ayrı parça olarak yapıp gövdeye yapıştırdık.\n\nDenemelerde taş tahtada dengeli durdu, ince belinden rahatça kavrandı ve tepesindeki hilalden kolayca ayırt edildi. En hassas yeri yapıştırılan tepelik; bir sonraki sürümde tepeliği pim-yuva bağlantısıyla takmayı düşünüyoruz.",
+      "moves": "Her yöne bir kare gider. Tehdit altındaki bir kareye gidemez. Kaleyle birlikte rok yapabilir.",
+      "photos": [
+        {
+          "src": "assets/sah/sah-vezir-final.jpg",
+          "caption": "Bitmiş Şah ve Vezir: siyah gövdede kırmızı kan izleri, tepede açık renkte hilal ve yıldız."
+        },
+        {
+          "src": "assets/sah/sah-vezir-boyama.jpg",
+          "caption": "Kan izleri kırmızı kalemle elde çiziliyor."
+        },
+        {
+          "src": "assets/sah/sah-teknik-cizim.jpg",
+          "caption": "Şah'ın Fusion 360'ta hazırlanan teknik çizimi."
+        }
+      ]
     },
     {
       "id": "vezir",
       "role": "q",
       "name": "Vezir",
-      "team": "Ekip adı",
+      "team": "Ekip adı bekleniyor",
       "points": 9,
+      "short": "Tepesindeki yıldız, Şah'ın hilaliyle yan yana gelince bayraktaki ay yıldızı oluşturuyor.",
       "model": "models/vezir.glb",
       "icon": "",
       "texture": "",
-      "story": "Bu taşın hikâyesi ekip tarafından yazılacak.",
-      "why": "Neden bu şekil seçildi?",
-      "moves": "Düz ve çapraz, istediği kadar kare gider."
+      "paint": "streaks",
+      "topper": {
+        "height": 98.0
+      },
+      "story": "Vezir, Şah'la birlikte tasarlandı. Tepesindeki yıldız, Şah'ın hilaliyle yan yana gelince bayrağımızdaki ay yıldızı oluşturuyor. Klasik takımlarda şahın tepesindeki haç yerine kendi kültürümüzden bir sembol seçtik; Vezir de bu sembolün yarısını taşıyor.\n\nSiyah gövdeye kırmızı kalemle kan izleri çizdik, yıldızı açık renkte bıraktık. Kırmızı, ay yıldızla birlikte bayrağın kırmızısını hatırlatıyor.",
+      "why": "Şah gibi ortası daralan kum saati formunda. 18,1 mm'lik ince bel kavramayı kolaylaştırıyor, 32,4 mm'lik geniş taban taşın devrilmesini zorlaştırıyor, yivler klasik bir görünüm veriyor. Boyu 110,0 mm.\n\nÖnce kâğıt kalemle eskizler çizip ekipçe tartıştık, sonra Fusion 360'ta 3B modelini ve teknik çizimini hazırladık. Ahşap bir silindiri mini torna tezgâhında biçimlendirip zımparaladık; yıldızı ayrı parça olarak yapıp gövdeye yapıştırdık.\n\nDenemelerde taş tahtada dengeli durdu, ince belinden rahatça kavrandı ve tepesindeki yıldızdan kolayca ayırt edildi. En hassas yeri yapıştırılan tepelik; bir sonraki sürümde tepeliği pim-yuva bağlantısıyla takmayı düşünüyoruz.",
+      "moves": "Düz ve çapraz, her yöne istediği kadar kare gider. Önüne çıkan taşın üstünden atlayamaz. Takımın en güçlü taşıdır.",
+      "photos": [
+        {
+          "src": "assets/sah/sah-vezir-final.jpg",
+          "caption": "Bitmiş Şah ve Vezir: siyah gövdede kırmızı kan izleri, tepede açık renkte hilal ve yıldız."
+        },
+        {
+          "src": "assets/sah/sah-vezir-boyama.jpg",
+          "caption": "Kan izleri kırmızı kalemle elde çiziliyor."
+        },
+        {
+          "src": "assets/vezir/vezir-teknik-cizim.jpg",
+          "caption": "Vezir'in Fusion 360'ta hazırlanan teknik çizimi."
+        }
+      ]
     },
     {
       "id": "kale",
@@ -45,10 +94,10 @@
       "model": "models/kale.glb",
       "icon": "",
       "texture": "",
+      "paint": "drips",
       "story": "Satranç birçok çocuğa ve gence sıkıcı geliyor, çoğu da bir süre sonra bırakıyor. Bu satranç takımı, oyunu onlara sevdirmek ve kendi tarihlerini tanıtmak için yapıldı. Gençlerle yaptığımız ankette en çok ilgi tarihe çıktı; en ilginç bulunan kaleler de Rumeli Hisarı ile Anadolu Hisarı oldu. Hisarcık bu iki hisardan doğdu.",
       "why": "Hisarlar gibi altta geniş, yukarı doğru daralıyor. Her katın çevresinde bir mazgal sırası, tepesinde Türk bayrağı var. Ahşap bir silindir tornada çekildi, ayrıntılar el motoruyla oyuldu, sonra zımparalanıp boyandı. Ahşabı seçtik, çünkü ucuz ve kolay işleniyor.\n\nMazgallardan aşağı kan gibi akan bayrak kırmızısı bağımsızlığı ve Türk kültürünü anlatıyor. Siyah zor günleri hatırlatıyor ve taşın hangi tarafta olduğunu gösteriyor. Kırmızının miktarı taşın puanını söylüyor: 5 puanlık kalede, 3 puanlık attan daha çok kırmızı var.",
       "moves": "Düz çizgide ileri, geri ya da yana istediği kadar gider. Önüne çıkan taşın üstünden atlayamaz. Şahla birlikte rok yapabilir.",
-      "paint": "drips",
       "motto": {
         "text": "𐰉𐰀𐰞𐰍𐰀𐰽 : 𐰀𐱃𐰞𐰃𐰍𐰞𐰀𐰺𐰃",
         "caption": "Takımın sloganı, Göktürk yazısıyla"
