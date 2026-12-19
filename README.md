@@ -28,6 +28,7 @@ Deneyap ekiplerinin tasarladığı özel satranç taşları için küçük bir w
 | --- | --- |
 | `index.html`, `css/style.css` | Arayüz, menü ve iki sekme |
 | `js/engine.js` | Satranç kuralları ve yapay zekâ (minimax + alfa-beta). Bağımlılıksız. |
+| `js/motion.js` | Hamle animasyonunun planı: taş hangi karelerden geçerek, ne hızla yürür |
 | `js/ai-worker.js` | Yapay zekâyı ayrı iş parçacığında çalıştırır, sayfa donmaz |
 | `js/inventory.js` | three.js ile 3B görüntüleyici. Model yoksa yer tutucu taş çizer |
 | `data/pieces.json` | Taşların adları, ekipleri, hikâyeleri, model yolları ve özel kuralları |

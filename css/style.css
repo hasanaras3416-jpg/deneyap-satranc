@@ -104,6 +104,12 @@ main{padding-top:var(--top);min-height:100vh}
 .pc.b{color:var(--ebony-pc);-webkit-text-stroke:.02em rgba(255,248,236,.22);filter:drop-shadow(0 .03em .04em rgba(0,0,0,.4))}
 .pc img{width:calc(var(--sq) * .86);height:auto;display:block}
 .sq.sel .pc{transform:scale(1.08)}
+/* hareket: taşın kopyası tahtanın üstünde kare kare yürür; asıl taş varınca görünür */
+.pc.hold{visibility:hidden}
+.anim-layer{position:absolute;inset:0;z-index:3;pointer-events:none}
+.ghost{position:absolute;width:12.5%;height:12.5%;display:flex;align-items:center;justify-content:center;will-change:transform,filter}
+.ghost.taken{z-index:0}
+.ghost:not(.taken){z-index:1}
 
 .player-tag{display:flex;align-items:center;gap:10px;min-height:46px;padding:12px 2px;font-size:14px;color:var(--ivory-2)}
 .player-tag .dot{flex:none;width:7px;height:7px;border-radius:50%;background:var(--ivory-3)}

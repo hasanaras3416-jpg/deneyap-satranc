@@ -1,4 +1,5 @@
 import * as E from './engine.js';
+import { motionPlan } from './motion.js';
 
 const GLYPH = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' };
 const ROLE_NAME = { k: 'Şah', q: 'Vezir', r: 'Kale', b: 'Fil', n: 'At', p: 'Piyon' };
@@ -68,6 +69,13 @@ route();
 
 /* ---------------- oyun ---------------- */
 const boardEl = $('board');
+// Hareket katmanı: tahtanın üstünde süzülen taş kopyaları. render() yalnız .sq hücrelerini yeniler, bu katman kalır.
+const layer = document.createElement('div');
+layer.className = 'anim-layer';
+layer.setAttribute('aria-hidden', 'true');
+boardEl.append(layer);
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+let hold = new Set(), animating = false, animGen = 0, running = [], animQ = Promise.resolve(), gameId = 0;
 let history, sans, selected = null, hints = [], flipped = false, player = 'w', busy = false, lastMove = null;
 let cardSq = null, cardNote = null; // kartta gösterilen taşın karesi ve altındaki not
 let learn = localStorage.getItem('ogren') !== '0';
@@ -82,6 +90,7 @@ $('learn').checked = learn;
 $('learn').onchange = (e) => { learn = e.target.checked; localStorage.setItem('ogren', learn ? '1' : '0'); render(); };
 
 function newGame() {
+  cancelAnim(); gameId++;
   if (worker) { worker.terminate(); worker = new Worker(new URL('./ai-worker.js', import.meta.url), { type: 'module' }); }
   history = [E.parseFEN(E.START_FEN)]; sans = []; selected = null; hints = []; lastMove = null; busy = false;
   cardSq = null; cardNote = null;
@@ -97,10 +106,10 @@ function glyphHTML(role, color, cls = 'pc') {
   return `<span class="${cls} ${color}">${(GLYPH[role] || role.toUpperCase()) + VS}</span>`;
 }
 
-function pieceHTML(p) {
-  const role = E.typeOf(p), c = E.colorOf(p), info = pieceForRole(role);
-  if (info && info.icon) return `<div class="pc ${c}"><img src="${esc(info.icon)}" alt="${esc(info.name)}"></div>`;
-  return `<div class="pc ${c}">${(GLYPH[role] || role.toUpperCase()) + VS}</div>`;
+function pieceHTML(p, extra = '') {
+  const role = E.typeOf(p), c = E.colorOf(p), info = pieceForRole(role), cls = `pc ${c}${extra ? ' ' + extra : ''}`;
+  if (info && info.icon) return `<div class="${cls}"><img src="${esc(info.icon)}" alt="${esc(info.name)}"></div>`;
+  return `<div class="${cls}">${(GLYPH[role] || role.toUpperCase()) + VS}</div>`;
 }
 
 const pieceLabel = (p) => {
@@ -121,12 +130,13 @@ function render() {
     const h = hints.find((m) => m.to === i);
     const label = E.sqName(i) + (s.board[i] ? ', ' + pieceLabel(s.board[i]) : '');
     html += `<div class="${cls.join(' ')}" data-sq="${i}" role="gridcell" aria-label="${esc(label)}">` +
-      (s.board[i] ? pieceHTML(s.board[i]) : '') +
+      (s.board[i] ? pieceHTML(s.board[i], hold.has(i) ? 'hold' : '') : '') +
       (h ? `<span class="hint${s.board[i] || h.flag === 'ep' ? ' cap' : ''}"></span>` : '') +
       (r === 7 ? `<span class="coord f">${'abcdefgh'[x]}</span>` : '') +
       (f === 0 ? `<span class="coord r">${y + 1}</span>` : '') + '</div>';
   }
-  boardEl.innerHTML = html;
+  boardEl.querySelectorAll(':scope > .sq').forEach((n) => n.remove());
+  layer.insertAdjacentHTML('beforebegin', html);
   boardEl.classList.toggle('quiet', !learn);
 
   const ai = player === 'w' ? 'b' : 'w';
@@ -234,18 +244,108 @@ function renderCard(s) {
 }
 
 function play(m, by) {
+  cancelAnim(); // önceki hareket yarıda kaldıysa hemen bitir
   const s = state();
   sans.push(E.toSAN(s, m));
   history.push(E.makeMove(s, m));
   lastMove = m; selected = null; hints = [];
   if (by === 'ai') { cardSq = learn ? m.to : null; cardNote = learn ? 'ai' : null; }
   else { cardSq = m.to; cardNote = null; }
+  const animated = !reduceMotion.matches && !document.hidden && typeof layer.animate === 'function';
+  if (!animated) { render(); return; }
+  // Önce yeni durumu çiz, varış karelerindeki taşları gizle; kopyalar kare kare yürüsün.
+  const plan = motionPlan(s, m), gen = ++animGen;
+  hold = new Set(plan.hide);
+  animating = true;
   render();
+  animQ = runMotion(plan, gen).catch(() => {}).finally(() => { if (gen === animGen) endAnim(); });
+}
+
+/* ---- hareket: taş kare kare ilerler ---- */
+const STEP_EASE = 'cubic-bezier(.5,0,.25,1)'; // her karede kısa bir duruş: adım adım
+const cellOf = (i) => { const x = i & 7, y = i >> 3; return { c: flipped ? 7 - x : x, r: flipped ? y : 7 - y }; };
+const shadow = (lift, px) => lift <= 1 ? 'drop-shadow(0 0 0 rgba(0,0,0,0))'
+  : `drop-shadow(0 ${(px * (lift - 1) * 0.9).toFixed(1)}px ${(px * (lift - 1) * 0.8).toFixed(1)}px rgba(0,0,0,.5))`;
+
+function ghost(piece, at, cls = '') {
+  const el = document.createElement('div'), { c, r } = cellOf(at);
+  el.className = 'ghost' + (cls ? ' ' + cls : '');
+  el.style.left = c * 12.5 + '%'; el.style.top = r * 12.5 + '%';
+  el.innerHTML = pieceHTML(piece);
+  layer.append(el);
+  return el;
+}
+
+function track(el, frames, opts) {
+  const a = el.animate(frames, { fill: 'forwards', ...opts });
+  running.push(a);
+  return a.finished;
+}
+
+function runMotion(plan, gen) {
+  const px = boardEl.clientWidth / 8 || 60; // gölge boyu kareye göre
+  const alive = () => { if (gen !== animGen) throw new Error('iptal'); };
+  // Yenilecek taş yerinde dursun; hareket eden taşlar kendi başlangıç karelerinde
+  const cap = plan.capture && ghost(plan.capture.piece, plan.capture.sq, 'taken');
+  const segs = plan.segments.map((sg) => ({ ...sg, el: ghost(sg.piece, sg.path[0], sg.jump ? 'leap' : '') }));
+  const settles = [];
+  return (async () => {
+    for (const sg of segs) {
+      const lift = sg.jump ? 1.14 : 1.05, o = cellOf(sg.path[0]);
+      const at = (i, k) => { const p = cellOf(i); return `translate(${(p.c - o.c) * 100}%, ${(p.r - o.r) * 100}%) scale(${k})`; };
+      const end = sg.path[sg.path.length - 1];
+      const frames = sg.path.map((i, k) => ({
+        transform: at(i, k === 0 ? 1 : lift), filter: shadow(k === 0 ? 1 : lift, px),
+        offset: k / sg.steps, easing: STEP_EASE,
+      }));
+      await track(sg.el, frames, { duration: sg.ms });
+      alive();
+      // Oturma: hafifçe iner, minicik bir sekme, yerine yerleşir
+      settles.push(track(sg.el, [
+        { transform: at(end, lift), filter: shadow(lift, px) },
+        { transform: at(end, 0.975), filter: shadow(1, px), offset: 0.65 },
+        { transform: at(end, 1), filter: shadow(1, px) },
+      ], { duration: sg.jump ? 170 : 140, easing: 'cubic-bezier(.3,.7,.4,1)' }));
+      if (cap && sg === segs[0]) settles.push(track(cap, [
+        { opacity: 1, transform: 'translateY(0) scale(1)' },
+        { opacity: 0, transform: 'translateY(7%) scale(.84)' },
+      ], { duration: 200, easing: 'cubic-bezier(.5,0,.75,0)' }));
+    }
+    await Promise.all(settles);
+    alive();
+    if (plan.promo) {
+      const el = segs[0].el, end = segs[0].path[segs[0].path.length - 1], o = cellOf(segs[0].path[0]), p = cellOf(end);
+      const at = (k) => `translate(${(p.c - o.c) * 100}%, ${(p.r - o.r) * 100}%) scale(${k})`;
+      el.innerHTML = pieceHTML(plan.promo);
+      await track(el, [
+        { transform: at(0.7), opacity: 0.4, filter: 'drop-shadow(0 0 0 rgba(210,58,66,0))' },
+        { transform: at(1.16), opacity: 1, filter: `drop-shadow(0 0 ${(px * 0.18).toFixed(1)}px rgba(210,58,66,.85))`, offset: 0.45 },
+        { transform: at(1), opacity: 1, filter: 'drop-shadow(0 0 0 rgba(210,58,66,0))' },
+      ], { duration: 300, easing: 'cubic-bezier(.3,.7,.4,1)' });
+      alive();
+    }
+  })();
+}
+
+// Hareketi bitir: gizli taşları göster, kopyaları kaldır (aynı karede, titreme olmadan)
+function endAnim() {
+  running = [];
+  hold = new Set();
+  boardEl.querySelectorAll('.pc.hold').forEach((n) => n.classList.remove('hold'));
+  layer.replaceChildren();
+  animating = false;
+}
+function cancelAnim() {
+  if (!animating) return;
+  animGen++;
+  for (const a of running) { try { a.cancel(); } catch (e) { /* zaten bitti */ } }
+  endAnim();
 }
 
 boardEl.addEventListener('click', async (e) => {
   const cell = e.target.closest('.sq');
   if (!cell) return;
+  if (animating) return; // taş yürürken tahta dinlenir
   const s = state(), i = +cell.dataset.sq;
   // Sıra sende değilken de taşlara bakabilirsin
   if (busy || s.turn !== player || E.gameStatus(s).over) {
@@ -255,7 +355,7 @@ boardEl.addEventListener('click', async (e) => {
   const options = hints.filter((m) => m.to === i);
   if (options.length) {
     const m = options.length > 1 ? await choosePromo(options) : options[0];
-    if (!m) return;
+    if (!m || animating || state() !== s) return;
     play(m, 'you'); maybeAI(); return;
   }
   if (s.board[i] && E.colorOf(s.board[i]) === player) {
@@ -295,14 +395,17 @@ function maybeAI() {
   if (s.turn === player || E.gameStatus(s).over) return;
   busy = true; render();
   const level = +$('level').value;
-  const done = (res) => {
+  const startedAt = history.length, game = gameId;
+  const current = () => game === gameId && history.length === startedAt;
+  const done = async (res) => {
+    await animQ; // oyuncunun taşı yerine otursun, sonra yapay zekânınki yürüsün
+    if (!current()) return;
     busy = false;
     const m = res && E.legalMoves(state()).find((x) => x.from === res.from && x.to === res.to && (x.promo || null) === res.promo);
     if (m) play(m, 'ai'); else render();
   };
-  const startedAt = history.length;
   if (worker) {
-    worker.onmessage = (e) => { if (history.length === startedAt) setTimeout(() => done(e.data), 250); };
+    worker.onmessage = (e) => { if (current()) setTimeout(() => done(e.data), 250); };
     worker.postMessage({ fen: E.toFEN(s), level, customRules: DATA.customRules || {} });
   } else {
     setTimeout(() => { const r = E.search(s, { depth: level + 1, timeMs: 1000 }); done(r && { from: r.move.from, to: r.move.to, promo: r.move.promo || null }); }, 50);
@@ -311,9 +414,10 @@ function maybeAI() {
 
 $('newGame').onclick = newGame;
 $('side').onchange = newGame;
-$('flip').onclick = () => { flipped = !flipped; render(); };
+$('flip').onclick = () => { cancelAnim(); flipped = !flipped; render(); };
 $('undo').onclick = () => {
   if (busy || history.length < 2) return;
+  cancelAnim(); // geri alma anında olur
   const n = state().turn === player ? 2 : 1;
   for (let k = 0; k < n && history.length > 1; k++) { history.pop(); sans.pop(); }
   lastMove = null; selected = null; hints = []; cardSq = null; cardNote = null;
