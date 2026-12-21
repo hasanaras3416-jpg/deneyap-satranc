@@ -12,8 +12,11 @@ Girdi:
 
 Çıktı (--out klasörüne):
 - tahta-doku.jpg   2048x2048, üstten bakış: üst kenar 8. sıra (siyah), sol kenar a sütunu.
+                   Oymalar (--motif) ve kan lekeleri (--kan) oyunu bastırmasın diye soluklaştırılır.
 - tahta-yuzey.jpg  1024x1024, R = kabartma (oymalar çukur), G = pürüzlülük
                    (siyah kareler cilalı, akçaağaç saten, oymalar mat).
+- tahta-doku-tam.jpg, tahta-yuzey-tam.jpg: --motif/--kan 1'in altındaysa izlerin tam güçteki
+                   hâli de yazılır (pieces.json'da geri dönmek ve semboller.py için).
 Denetim için --izgara yol.png verilirse dokunun küçüğü 8x8 ızgarayla oraya yazılır.
 
 Yöntem: tahtanın kenarları maskeyle kabaca bulunur, sonra 7x7 iç kare kesişimi
@@ -168,8 +171,95 @@ def unsharp(img, sigma, amount):
     return np.clip(f + amount * (f - cv2.GaussianBlur(f, (0, 0), sigma)), 0, 255)
 
 
-def surface(tex):
-    """R: kabartma (1 = yüzey, 0 = oyma çukuru), G: pürüzlülük."""
+def light_squares(tex):
+    """8x8: kare açık (akçaağaç) mı? Satranç düzeni (a8 açık) karelerin ortanca parlaklığıyla
+    doğrulanır; tek tük kare (ör. koyu kareye taşan 1923 haritası) düzeni bozmaz."""
+    g = cv2.cvtColor(tex.astype(np.uint8), cv2.COLOR_BGR2GRAY)
+    n = g.shape[0] // 8
+    med = np.array([[np.median(g[r * n + 16:(r + 1) * n - 16, c * n + 16:(c + 1) * n - 16])
+                     for c in range(8)] for r in range(8)])
+    even = (np.add.outer(np.arange(8), np.arange(8)) % 2) == 0
+    return even if ((med > 110) == even).sum() >= 32 else ~even
+
+
+def redness(img):
+    """0..1: kan kırmızısı mı (kahverengi oyma sayılmaz: onda R/G ~1.4, kanda ~3+)."""
+    b, g, r = [img[..., k].astype(np.float32) for k in range(3)]
+    return np.clip((r / (np.maximum(g, b) + 10) - 2.0) / 1.5, 0, 1)
+
+
+def norm_blur(img, w, sigma):
+    """Ağırlıklı (maskeli) Gauss bulanıklığı: maskede olmayan pikseller tahmine katılmaz."""
+    k = cv2.GaussianBlur(w, (0, 0), sigma, borderType=cv2.BORDER_REFLECT)
+    v = cv2.GaussianBlur(img * w[..., None], (0, 0), sigma, borderType=cv2.BORDER_REFLECT)
+    return v / np.maximum(k, 1e-4)[..., None], k
+
+
+def calm(tex, motif, kan):
+    """İzleri sakinleştirir: oymalar `motif`, kan lekeleri `kan` oranında kalır
+    (1 = ekibin çizimi kadar, 0 = tamamen silinir). Açık karelerde ve koyu karelerdeki
+    akçaağaç kakmalarda (at nalı, yıldız, harfler...) zemin her piksel için oymasız
+    komşulardan tahmin edilir, böylece damar dokusu bozulmaz; koyu karelerde zemin siyahtır.
+    Kakmaların kendisi (akçaağaç dolgu) korunur: koyulaştırınca çamurlu görünüyor ve koyu kareye
+    taşan 1923 haritası ikiye bölünüyor."""
+    if motif >= 1 and kan >= 1:
+        return tex
+    f = tex.astype(np.float32)
+    out = f.copy()
+    n = f.shape[0] // 8
+    light = light_squares(f)
+    red = cv2.GaussianBlur(redness(f), (0, 0), 1.0)
+    keep = motif + (kan - motif) * red  # piksel başına kalan güç
+    # akçaağaç rengi: açık ve sarımsı (kanın kenarındaki pembe pikseller sayılmaz), kırıntılar atılır
+    maple = ((f[..., 0] > 85) & (f[..., 1] > 120) & (f[..., 2] > 150) & (red < 0.15)).astype(np.uint8)
+    k, lab, st, _ = cv2.connectedComponentsWithStats(maple, connectivity=8)
+    maple = (st[:, cv2.CC_STAT_AREA] >= 150)[lab] & (lab > 0)
+    maple = maple.astype(np.uint8)
+    ell = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (15, 15))
+
+    def inlay(mp):
+        """Koyu karedeki kakma bölgesi: akçaağaç, içindeki oyma çizgileri ve kenara değmeyen küçük
+        oyma dolguları. Kare kendi içinde ele alınır, komşu açık kareyle köprü kurulmaz."""
+        z = cv2.morphologyEx(np.pad(mp, 10), cv2.MORPH_CLOSE, ell)[10:-10, 10:-10]
+        k, lab, st, _ = cv2.connectedComponentsWithStats(1 - z, connectivity=4)
+        x, y, w, h = st[:, 0], st[:, 1], st[:, 2], st[:, 3]
+        inner = (x > 0) & (y > 0) & (x + w < z.shape[1]) & (y + h < z.shape[0])
+        fill = inner & (st[:, cv2.CC_STAT_AREA] < 4000)
+        fill[0] = False
+        return z.astype(bool) | fill[lab]
+
+    for r in range(8):
+        for c in range(8):
+            sl = np.s_[r * n:(r + 1) * n, c * n:(c + 1) * n]
+            sq = f[sl]
+            z = np.ones(sq.shape[:2], bool) if light[r, c] else inlay(maple[sl])
+            v = sq.max(2)
+            blk = (v < 60) & ~z
+            black = np.median(sq[blk], 0) if blk.sum() > 500 else np.float32([20, 18, 24])
+            base = np.broadcast_to(black, sq.shape).copy()
+            mp = maple[sl].astype(bool) & z
+            if mp.sum() > 200:
+                # akçaağaç zemini: önce ortanca, sonra iki ölçekte maskeli bulanıklık, bir kez arıtılır
+                mb = np.broadcast_to(np.median(sq[mp], 0), sq.shape)
+                for thr in (28, 16):
+                    clean = ((np.linalg.norm(sq - mb, axis=2) < thr) & z).astype(np.float32)
+                    b1, w1 = norm_blur(sq, clean, 10)
+                    b2, w2 = norm_blur(sq, clean, 40)
+                    t = np.clip(w1 / 0.35, 0, 1)[..., None]
+                    mb = np.where(w2[..., None] > 1e-3, b1 * t + b2 * (1 - t), mb)
+                base[z] = mb[z]
+            d = np.linalg.norm(sq - base, axis=2)
+            a0, a1 = (10, 26) if light[r, c] else (14, 32)
+            w = np.clip((d - a0) / (a1 - a0), 0, 1)
+            w = w * w * (3 - 2 * w)
+            w = cv2.GaussianBlur(cv2.dilate(w, np.ones((3, 3), np.uint8)), (0, 0), 0.8)
+            out[sl] = sq + (w * (1 - keep[sl]))[..., None] * (base - sq)
+    return np.clip(out, 0, 255)
+
+
+def surface(tex, motif=1.0, kan=1.0):
+    """R: kabartma (1 = yüzey, 0 = oyma çukuru), G: pürüzlülük.
+    `tex` tam güçteki doku; oyma derinliği ve pürüzlülük farkları calm() ile aynı oranda azalır."""
     small = cv2.resize(tex, (1024, 1024), interpolation=cv2.INTER_AREA)
     hsv = cv2.cvtColor(small, cv2.COLOR_BGR2HSV).astype(np.float32)
     b, g, r = [small[..., k].astype(np.float32) for k in range(3)]
@@ -183,11 +273,17 @@ def surface(tex):
     carve = ~black & ~red & ~maple & (hue >= 6) & (hue <= 30) & (sat > 50) & ~near_black
     # oyma derinliği: akçaağaçtan ne kadar koyuysa o kadar derin
     depth = np.clip((170 - v) / 100, 0, 1) * carve
-    bump = 1 - cv2.GaussianBlur(depth, (0, 0), 0.8) * 0.9
+    bump = 1 - cv2.GaussianBlur(depth, (0, 0), 0.8) * 0.9 * motif
     rough = np.full(v.shape, 0.58, np.float32)
     rough[black] = 0.26
     rough[red] = 0.32
     rough[carve] = 0.78
+    # sakin dokuda izlerin parlaklık farkı da karenin zeminine doğru çekilir
+    # (koyu karelerdeki akçaağaç kakmalar ve çevresi akçaağaç sayılır; kakmanın kendisi değişmez)
+    zemin = np.kron(np.where(light_squares(small), 0.58, 0.26), np.ones((128, 128))).astype(np.float32)
+    zemin[cv2.dilate(maple.astype(np.uint8), np.ones((7, 7), np.uint8)).astype(bool)] = 0.58
+    keep = np.where(red, kan, np.where(maple, 1.0, motif)).astype(np.float32)
+    rough = zemin + keep * (rough - zemin)
     rough = cv2.GaussianBlur(rough, (0, 0), 0.7)
     out = np.dstack([np.zeros_like(bump), rough, bump])  # BGR
     return (out * 255).round().astype(np.uint8)
@@ -200,6 +296,10 @@ def main():
     ap.add_argument('--out', default='assets/tahta')
     ap.add_argument('--kalite', type=int, default=86)
     ap.add_argument('--izgara', help='ızgaralı önizleme PNG yolu (denetim için)')
+    ap.add_argument('--motif', type=float, default=0.42,
+                    help='kahverengi oymaların kalan gücü (1 = ekibin çizimi kadar, 0 = yok); kakmaların akçaağaç dolgusu korunur')
+    ap.add_argument('--kan', type=float, default=0.38,
+                    help='kan lekelerinin kalan gücü (1 = ekibin çizimi kadar, 0 = yok)')
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     flat = unsharp(rectify(cv2.imread(a.genel)), 2.2, 0.55)
@@ -214,9 +314,19 @@ def main():
         wgt[-5:, 0, 0] = ramp[::-1]
         band = flat[int(S):int(2 * S)]
         flat[int(S):int(2 * S)] = r7 * wgt + band * (1 - wgt)
-    tex = flat.round().astype(np.uint8)
-    cv2.imwrite(os.path.join(a.out, 'tahta-doku.jpg'), tex, [cv2.IMWRITE_JPEG_QUALITY, a.kalite, cv2.IMWRITE_JPEG_OPTIMIZE, 1, cv2.IMWRITE_JPEG_PROGRESSIVE, 1])
-    cv2.imwrite(os.path.join(a.out, 'tahta-yuzey.jpg'), surface(tex), [cv2.IMWRITE_JPEG_QUALITY, 90, cv2.IMWRITE_JPEG_OPTIMIZE, 1])
+    full = flat.round().astype(np.uint8)
+    tex = calm(full, a.motif, a.kan).round().astype(np.uint8)
+    jq = [cv2.IMWRITE_JPEG_QUALITY, a.kalite, cv2.IMWRITE_JPEG_OPTIMIZE, 1, cv2.IMWRITE_JPEG_PROGRESSIVE, 1]
+    sq = [cv2.IMWRITE_JPEG_QUALITY, 90, cv2.IMWRITE_JPEG_OPTIMIZE, 1]
+    files = ['tahta-doku.jpg', 'tahta-yuzey.jpg']
+    cv2.imwrite(os.path.join(a.out, 'tahta-doku.jpg'), tex, jq)
+    cv2.imwrite(os.path.join(a.out, 'tahta-yuzey.jpg'), surface(full, a.motif, a.kan), sq)
+    if a.motif < 1 or a.kan < 1:
+        # tam güçteki hâli de yanında dursun: pieces.json'da adı değiştirilerek geri dönülür,
+        # tools/semboller.py da sembolleri bundan çıkarır
+        cv2.imwrite(os.path.join(a.out, 'tahta-doku-tam.jpg'), full, jq)
+        cv2.imwrite(os.path.join(a.out, 'tahta-yuzey-tam.jpg'), surface(full), sq)
+        files += ['tahta-doku-tam.jpg', 'tahta-yuzey-tam.jpg']
     if a.izgara:
         prev = cv2.resize(tex, (1024, 1024), interpolation=cv2.INTER_AREA)
         for k in range(9):
@@ -224,7 +334,8 @@ def main():
             cv2.line(prev, (p, 0), (p, 1023), (80, 255, 80), 1)
             cv2.line(prev, (0, p), (1023, p), (80, 255, 80), 1)
         cv2.imwrite(a.izgara, prev)
-    for f in ('tahta-doku.jpg', 'tahta-yuzey.jpg'):
+    print(f'izlerin gücü   : oyma {a.motif:.2f}, kan {a.kan:.2f}')
+    for f in files:
         print(f, os.path.getsize(os.path.join(a.out, f)) // 1024, 'KB')
 
 

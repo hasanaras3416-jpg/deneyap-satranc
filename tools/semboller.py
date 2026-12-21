@@ -3,7 +3,7 @@
 
 Kurulum (bir kere):  pip install opencv-python-headless numpy
 Kullanım (depo kökünden):
-  python tools/semboller.py --doku assets/tahta/tahta-doku.jpg \
+  python tools/semboller.py --doku assets/tahta/tahta-doku-tam.jpg \
       --sira7 sira7-yakin.jpg --kale assets/kale/kale-sembol.jpg --out assets/semboller
 
 Tahtada her siyah taşın altındaki karede o taşı simgeleyen bir oyma var (8. sıra):
@@ -188,7 +188,9 @@ def square(doku, file, rank=8):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--doku', default='assets/tahta/tahta-doku.jpg')
+    # sitedeki doku soluklaştırılmış olabilir; semboller tam güçteki çizimden çıkarılır
+    tam = 'assets/tahta/tahta-doku-tam.jpg'
+    ap.add_argument('--doku', default=tam if os.path.exists(tam) else 'assets/tahta/tahta-doku.jpg')
     ap.add_argument('--sira7')
     ap.add_argument('--kale', default='assets/kale/kale-sembol.jpg')
     ap.add_argument('--out', default='assets/semboller')

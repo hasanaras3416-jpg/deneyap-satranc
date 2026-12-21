@@ -168,10 +168,11 @@ export async function createBoard3D(host, { data = {}, onTap = () => {}, onLoadi
     }));
     m.rotation.x = -Math.PI / 2; m.renderOrder = order; m.visible = false; overlay.add(m); return m;
   };
-  // İki tonlu işaret: altta koyu hare (akçaağaçta okunur), üstte açık iç (siyah karede okunur)
+  // İki tonlu işaret: altta koyu hare (akçaağaçta okunur), üstte açık iç (siyah karede okunur).
+  // Hare, sakinleştirilmiş tahtada soluk oymaların arasında da seçilsin diye biraz koyu.
   const duo = (dark, light, op = 1) => {
     const g = new THREE.Group(); g.visible = false; overlay.add(g);
-    for (const [geo, color, o, order] of [[dark, INK, 0.5 * op, 2], [light, IVORY, 0.95 * op, 3]]) {
+    for (const [geo, color, o, order] of [[dark, INK, 0.62 * op, 2], [light, IVORY, 0.95 * op, 3]]) {
       const m = flat(geo, color, o, {}, order); m.visible = true; overlay.remove(m); g.add(m);
     }
     return g;

@@ -85,7 +85,7 @@ Ekip tahtayı 3B dosya olarak değil, görsel olarak gönderdi. Site bu görseli
 "board3d": { "texture": "assets/tahta/tahta-doku.jpg", "bump": "assets/tahta/tahta-yuzey.jpg", "model": "", ... }
 ```
 
-- `texture`: 2048×2048 üstten bakış. Üst kenar 8. sıra (siyahın tarafı), sol kenar a sütunu, sol alt köşe a1. d8'de yıldız, e8'de hilal: siyah Vezir ve Şah tam üstlerinde durur.
+- `texture`: 2048×2048 üstten bakış. Üst kenar 8. sıra (siyahın tarafı), sol kenar a sütunu, sol alt köşe a1. d8'de yıldız, e8'de hilal: siyah Vezir ve Şah tam üstlerinde durur. Oyunda taşlar ve işaretler öne çıksın diye kahverengi oymalar ve kan lekeleri soluklaştırıldı (aşağıdaki `--motif` / `--kan`).
 - `bump` (isteğe bağlı): R kanalı oymaların derinliği (lazer oymaları hafif çukur), G kanalı pürüzlülük (siyah kareler cilalı, akçaağaç saten, oymalar mat).
 - Doku yüklenemezse kodla çizilen ceviz tahta kullanılır.
 
@@ -98,6 +98,10 @@ python tools/tahta_doku.py tahta-genel.jpg --sira7 tahta-7-sira-yakin.jpg --out 
 - İlk görsel tahtanın tamamı, **beyazın tarafından** perspektifle (a1 solda önde). Araç kenarları bulur, sonra 49 iç kare köşesini ölçüp görüntüyü düzleştirir ve her ızgara çizgisinin sapmasını yazar (kare 256 px; 2 px altı iyi).
 - `--sira7` isteğe bağlı: 7. sıranın siyahın tarafından çekilmiş net yakın görüntüsü. Varsa o sıra bununla değiştirilir (renkleri eşitlenir, kan lekeleri genel görselden korunur).
 - `--izgara` ile çıkan önizlemede yeşil çizgiler kare sınırlarına oturmalı.
+- `--motif 0.42` (varsayılan): açık karelerdeki ve kakmalardaki kahverengi oymaların ne kadar kalacağı (1 = ekibin çizimi kadar, 0 = hiç). Oyma, her pikselde çevresindeki oymasız akçaağaçtan tahmin edilen zemine doğru çekilir; ahşap damarı bozulmaz. Koyu karelerdeki akçaağaç kakmaların (at nalı, yıldız, harfler, 1923 haritası) dolgusu korunur, yalnız içlerindeki çizgiler solar.
+- `--kan 0.38` (varsayılan): koyu karelerdeki kırmızı lekelerin ne kadar kalacağı; siyaha doğru koyulaşır, hafif bir kırmızı kalır.
+- Oymaların kabartması ve pürüzlülük farkı da (`tahta-yuzey.jpg`) aynı oranda azalır.
+- İzler 1'in altındaysa tam güçteki hâl de yazılır: `tahta-doku-tam.jpg` ve `tahta-yuzey-tam.jpg`. Eski görünüme dönmek için `data/pieces.json` → `board3d` içinde `texture` ve `bump` adlarının sonuna `-tam` eklemek yeter. `--motif 1 --kan 1` ile üretilen doku da eskisinin aynısıdır.
 
 ### Taş sembolleri
 
@@ -115,7 +119,7 @@ Ekip her siyah taşın altındaki kareye o taşı simgeleyen bir sembol oydu. `a
 8. sıra siyah oyuncuya dönük çizildiği için semboller 180° çevrilir. Tahta görseli değişirse yeniden üret:
 
 ```
-python tools/semboller.py --doku assets/tahta/tahta-doku.jpg --sira7 tahta-7-sira-yakin.jpg --kale assets/kale/kale-sembol.jpg --out assets/semboller
+python tools/semboller.py --doku assets/tahta/tahta-doku-tam.jpg --sira7 tahta-7-sira-yakin.jpg --kale assets/kale/kale-sembol.jpg --out assets/semboller
 ```
 
 Hilal iki çembere, yıldız 10 köşeli çokgene oturtulur; diğerleri kenarları yumuşatılarak çizilir. Dokuda 8. sıra düşük çözünürlüklü olduğu için at nalı ve Fil'in figürü gravür gibi pürüzlü kalır; ekip sembolün net çizimini gönderirse `src` alanına o yazılır.
